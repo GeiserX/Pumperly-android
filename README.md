@@ -52,6 +52,19 @@ The app is not on Google Play yet. To build it yourself, see [Development](docs/
 | [pumperly-ha](https://github.com/GeiserX/pumperly-ha) | Home Assistant integration |
 | [n8n-nodes-pumperly](https://github.com/GeiserX/n8n-nodes-pumperly) (archived) | n8n community node |
 
+## Support this project
+
+**Disclosure.** The hosting links below are affiliate or referral links: if you sign up through them, the maintainer earns a commission at no extra cost to you.
+
+- 20% off your first plan at [Hostinger VPS](https://www.hostinger.com/vps-hosting?REFERRALCODE=ZETQINFOOMAB) (code `ZETQINFOOMAB`): a Linux VPS, ready for Docker, to self-host your own [Pumperly](https://github.com/GeiserX/Pumperly) instance.
+- $20 of starter credit at [Railway](https://railway.com?referralCode=QfZlHJ): running a Pumperly instance as a managed service, no server to look after.
+
+Every GeiserX discount and way to help is on [geiserx.github.io/referrals](https://geiserx.github.io/referrals/).
+
+[CashPilot](https://github.com/GeiserX/CashPilot) is a self-hosted dashboard that runs passive-income apps on hardware you already have. What it earns depends on your country, ISP and hardware. Its sign-up links are referral links that also support these projects.
+
+A star on GitHub helps other people find the project. You can also back the work on [GitHub Sponsors](https://github.com/sponsors/geiserx), [Patreon](https://www.patreon.com/geiser) or [Buy Me a Coffee](https://www.buymeacoffee.com/geiser).
+
 ## License
 
 [GPL-3.0-or-later](LICENSE). Made by [Sergio Fernandez](https://github.com/GeiserX).
