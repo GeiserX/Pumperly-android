@@ -23,6 +23,7 @@ import com.pumperly.app.core.NearestApi
 import com.pumperly.app.core.SharedSettings
 import com.pumperly.app.core.StationCache
 import com.pumperly.app.widget.WidgetIntents
+import com.pumperly.app.widget.WidgetRefreshWorker
 import com.pumperly.app.widget.WidgetState
 import com.pumperly.app.widget.locale
 import java.time.Instant
@@ -120,6 +121,7 @@ class CheapestNearbyActivity : ComponentActivity() {
                 Locator.Outcome.Unavailable -> settings.lastLocation()?.let(Position::At) ?: Position.Unavailable
                 Locator.Outcome.Denied -> {
                     settings.clearLocationAndCache(StationCache.forContext(context))
+                    WidgetRefreshWorker.refreshNow(context)
                     Position.Denied
                 }
             }

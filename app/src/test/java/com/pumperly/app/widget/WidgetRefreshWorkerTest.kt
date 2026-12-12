@@ -38,6 +38,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowSystemClock
 
 /**
  * The refresh worker against a fake API and WorkManager's test runtime: what it stores, what it
@@ -152,6 +153,46 @@ class WidgetRefreshWorkerTest {
     }
 
     @Test
+    fun periodicResultCannotReplaceTheNewLocationOrItsSnapshot() = runTest {
+        settings.saveLocation(40.417, -3.704, now)
+        val newer = WidgetState(now.toEpochMilli(), FuelType.B7.code, WidgetState.Kind.EMPTY)
+        val snapshot = StationCache.Snapshot(now, FuelType.B7, 41.0, -3.0, emptyList())
+        api.duringFetch = {
+            settings.saveLocation(snapshot.latitude, snapshot.longitude, now)
+            deps.store.updateData { newer }
+            cache.save(snapshot)
+        }
+
+        assertEquals(newer, run(tags = listOf(WidgetRefreshWorker.PERIODIC)))
+        assertEquals(snapshot, cache.load(now = now))
+        assertEquals(0, redraws)
+        assertTrue(pending(WidgetRefreshWorker.PERIODIC).isEmpty())
+    }
+
+    @Test
+    fun permissionLostDuringFetchDiscardsTheAnswer() = runTest {
+        settings.saveLocation(40.417, -3.704, now)
+        api.duringFetch = { allowed = false }
+
+        assertEquals(WidgetState.Kind.NEEDS_LOCATION, run().kind)
+        assertNull(settings.lastLocation(now))
+        assertNull(cache.load(now = now))
+        assertEquals(1, redraws)
+    }
+
+    @Test
+    fun schedulingAgainKeepsTheNextHourlyRun() {
+        val state = WidgetState(now.toEpochMilli(), FuelType.B7.code, WidgetState.Kind.EMPTY)
+        WidgetRefreshWorker.scheduleAfter(context, state)
+        val first = pending(WidgetRefreshWorker.PERIODIC).single()
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(5))
+        WidgetRefreshWorker.scheduleAfter(context, state)
+        val updated = pending(WidgetRefreshWorker.PERIODIC).single()
+        assertEquals(first.id, updated.id)
+        assertEquals(first.nextScheduleTimeMillis, updated.nextScheduleTimeMillis)
+    }
+
+    @Test
     fun failureRetriesIn15Minutes() = runTest {
         settings.saveLocation(40.417, -3.704, now)
         api.fail = true
@@ -231,6 +272,25 @@ class WidgetRefreshWorkerTest {
         assertNull(settings.lastLocation(now))
         assertNull(cache.load(now = now))
         assertTrue(api.calls.isEmpty())
+    }
+
+    @Test
+    fun revocationClearsStoredStationsEvenAfterTheLastWidgetWasRemoved() = runTest {
+        settings.saveLocation(40.417, -3.704, now)
+        settings.setFuel(FuelType.E5)
+        cache.save(StationCache.Snapshot(now, FuelType.B7, 40.417, -3.704, api.stations))
+        deps.store.updateData {
+            WidgetState(now.minusSeconds(60).toEpochMilli(), FuelType.B7.code, WidgetState.Kind.STATIONS, api.stations)
+        }
+        widgets = false
+        allowed = false
+
+        assertEquals(WidgetState(now.toEpochMilli(), FuelType.E5.code, WidgetState.Kind.NEEDS_LOCATION), run())
+        assertNull(settings.lastLocation(now))
+        assertNull(cache.load(now = now))
+        assertTrue(api.calls.isEmpty())
+        assertEquals(0, redraws)
+        assertTrue(pending(WidgetRefreshWorker.PERIODIC).isEmpty())
     }
 
     @Test
