@@ -18,6 +18,7 @@ import com.pumperly.app.core.TimelineMapping
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.Duration
 import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -35,7 +36,7 @@ import kotlinx.serialization.json.Json
  */
 @Serializable
 data class WidgetState(
-    /** When the refresh ran; null until the first one has. */
+    /** When the refresh ran, or the reused prefetch time; null until the first refresh. */
     val updatedAtMillis: Long? = null,
     val fuel: String = FuelType.DEFAULT.code,
     val kind: Kind = Kind.NOT_LOADED,
@@ -49,9 +50,18 @@ data class WidgetState(
     val fuelType: FuelType get() = FuelType.fromCode(fuel) ?: FuelType.DEFAULT
 
     /** The entry the widget draws, or null before the first refresh. */
-    fun entry(locale: Locale = Locale.getDefault()): CheapestNearbyEntry? {
+    fun entry(locale: Locale = Locale.getDefault(), now: Instant = Instant.now()): CheapestNearbyEntry? {
         val date = Instant.ofEpochMilli(updatedAtMillis ?: return null)
         val fuel = fuelType
+        val fetchedAt = when (kind) {
+            Kind.STATIONS -> date
+            Kind.CACHED -> asOfMillis?.let(Instant::ofEpochMilli) ?: date
+            else -> null
+        }
+        val age = fetchedAt?.let { Duration.between(it, now) }
+        if (age != null && age > StationCache.MAX_AGE) {
+            return CheapestNearbyEntry(now, fuel, CheapestNearbyEntry.Content.Unavailable)
+        }
         val content = when (kind) {
             Kind.NOT_LOADED -> return null
             Kind.STATIONS, Kind.CACHED -> {
@@ -62,8 +72,9 @@ data class WidgetState(
             Kind.EMPTY -> CheapestNearbyEntry.Content.Empty
             Kind.UNAVAILABLE -> CheapestNearbyEntry.Content.Unavailable
         }
-        val asOf = if (kind == Kind.CACHED) asOfMillis?.let(Instant::ofEpochMilli) else null
-        return CheapestNearbyEntry(date, fuel, content, asOf)
+        val asOf = fetchedAt?.takeIf { kind == Kind.CACHED || (age != null && age > TimelineMapping.refreshInterval) }
+        // The header compares the fetch day to the day the widget is drawn.
+        return CheapestNearbyEntry(now, fuel, content, asOf)
     }
 
     /** True when the next refresh should come after [TimelineMapping.retryInterval] instead of the hourly one. */
@@ -120,7 +131,7 @@ data class WidgetState(
                 else -> emptyList()
             }
             return WidgetState(
-                updatedAtMillis = now.toEpochMilli(),
+                updatedAtMillis = (prefetched?.savedAt ?: now).toEpochMilli(),
                 fuel = fuel.code,
                 kind = kind,
                 stations = TimelineMapping.topStations(source, fuel),
