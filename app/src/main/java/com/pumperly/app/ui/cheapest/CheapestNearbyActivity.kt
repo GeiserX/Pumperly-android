@@ -116,7 +116,10 @@ class CheapestNearbyActivity : ComponentActivity() {
                     Position.At(Coordinate(outcome.latitude, outcome.longitude))
                 }
                 Locator.Outcome.Unavailable -> settings.lastLocation()?.let(Position::At) ?: Position.Unavailable
-                Locator.Outcome.Denied -> Position.Denied
+                Locator.Outcome.Denied -> {
+                    settings.clearLocationAndCache(StationCache.forContext(context))
+                    Position.Denied
+                }
             }
     }
 }

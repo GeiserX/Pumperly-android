@@ -32,6 +32,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -205,10 +206,13 @@ class WidgetRefreshWorkerTest {
     }
 
     @Test
-    fun withoutLocationPermissionTheSavedPositionIsNotSent() = runTest {
+    fun withoutLocationPermissionThePositionAndCacheAreClearedWithoutARequest() = runTest {
         settings.saveLocation(40.417, -3.704, now)
+        cache.save(StationCache.Snapshot(now, FuelType.B7, 40.417, -3.704, api.stations))
         allowed = false
         assertEquals(WidgetState.Kind.NEEDS_LOCATION, run().kind)
+        assertNull(settings.lastLocation(now))
+        assertNull(cache.load(now = now))
         assertTrue(api.calls.isEmpty())
     }
 

@@ -68,6 +68,8 @@ class WidgetRefreshWorker internal constructor(
     }
 
     override suspend fun doWork(): Result {
+        val allowed = deps.isLocationAllowed()
+        if (!allowed) deps.settings.clearLocationAndCache(deps.cache)
         if (!deps.hasWidgets()) {
             // The app calls refreshNow on every open; with no widget there is nothing to keep
             // fresh. This run is about to end anyway, so cancelling its own name is harmless.
@@ -77,7 +79,7 @@ class WidgetRefreshWorker internal constructor(
         val now = deps.now()
         val fuel = deps.settings.fuel()
         // Without permission no position is used or sent, even one saved earlier.
-        val position = if (deps.isLocationAllowed()) deps.settings.lastLocation(now) else null
+        val position = if (allowed) deps.settings.lastLocation(now) else null
         val state = WidgetState.refresh(now, fuel, position, deps.api, deps.cache)
         deps.store.updateData { state }
         deps.redraw()
