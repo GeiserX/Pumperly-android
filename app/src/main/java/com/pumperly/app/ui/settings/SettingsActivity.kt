@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import com.pumperly.app.MapFuel
 import com.pumperly.app.core.FuelType
 import com.pumperly.app.core.SharedSettings
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +71,8 @@ class SettingsActivity : ComponentActivity() {
         // so quick taps reach DataStore in tap order and the last tap wins. Every tap is written,
         // even one on the fuel already shown: the shown value can lag a tap that is still saving.
         persistScope.launch(Dispatchers.Main.immediate) {
+            // Cookie first: a map sync that runs between these writes must not see the old fuel there.
+            MapFuel.write(fuel)
             settings.setFuel(fuel)
             settings.setHasChosenFuel(true)
             (application as? WidgetFuelListener)?.onWidgetFuelChanged(fuel)
