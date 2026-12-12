@@ -69,7 +69,7 @@ fun ErrorScreen(
     kind: ErrorScreenKind,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
-    loadSnapshot: (Context) -> StationCache.Snapshot? = OfflineStations::load,
+    loadSnapshot: suspend (Context) -> StationCache.Snapshot? = OfflineStations::load,
 ) {
     val context = LocalContext.current.applicationContext
     val snapshot by produceState<StationCache.Snapshot?>(initialValue = null, kind) {

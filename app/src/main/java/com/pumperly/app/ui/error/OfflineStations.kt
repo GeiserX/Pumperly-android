@@ -4,9 +4,14 @@ import android.content.Context
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.pumperly.app.R
+import com.pumperly.app.core.Coordinate
+import com.pumperly.app.core.FuelType
+import com.pumperly.app.core.Locator
+import com.pumperly.app.core.SharedSettings
 import com.pumperly.app.core.Station
 import com.pumperly.app.core.StationCache
 import com.pumperly.app.core.TimelineMapping
+import java.io.IOException
 import java.math.BigDecimal
 import java.net.URLEncoder
 import java.time.Instant
@@ -29,8 +34,26 @@ object OfflineStations {
     /** Only a connectivity failure gets the cached stations; a certificate or page error does not. */
     fun showsCache(kind: ErrorScreenKind): Boolean = kind == ErrorScreenKind.OFFLINE
 
-    /** The snapshot the app and the widget share, if it is at most a day old. */
-    fun load(context: Context): StationCache.Snapshot? = StationCache.forContext(context).load()
+    /** Without a permitted, recent position we cannot tell whether the stations are nearby. */
+    suspend fun load(context: Context): StationCache.Snapshot? {
+        if (!Locator.isAllowed(context)) return null
+        val settings = SharedSettings.forContext(context)
+        val now = Instant.now()
+        return try {
+            val position = settings.lastLocation(now) ?: return null
+            load(StationCache.forContext(context), settings.fuel(), position, now)
+        } catch (_: IOException) {
+            null
+        }
+    }
+
+    internal fun load(
+        cache: StationCache,
+        fuel: FuelType,
+        position: Coordinate,
+        now: Instant,
+    ): StationCache.Snapshot? = cache.load(fuel, now = now)
+        ?.takeIf { it.isNear(position.latitude, position.longitude) }
 
     /** The rows to show, in the widget's order: cheapest first, nearest first for EV. */
     fun stations(snapshot: StationCache.Snapshot): List<Station> =
