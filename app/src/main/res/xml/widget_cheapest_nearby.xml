@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  "Cheapest nearby": 2x2 by default, resizable to 4x2 (the three-row layout).
+  "Cheapest nearby": 2x2 by default, resizable to two rows at 4x2 and three with extra height.
   updatePeriodMillis is 0 because WidgetRefreshWorker schedules the refresh with WorkManager.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"

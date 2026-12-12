@@ -72,6 +72,22 @@ class CheapestNearbyWidgetTest {
     }
 
     @Test
+    fun shortWideWidgetKeepsTwoTappableRowsAndTheFuelHeader() {
+        val entry = state()
+        val rows = (entry.content as CheapestNearbyEntry.Content.Stations).rows
+        render(entry, CheapestNearbyWidget.COMPACT) {
+            onNode(hasStartActivityClickAction(WidgetIntents.settings(context))).assertExists()
+            rows.take(2).forEach { row ->
+                onNode(hasText(row.name)).assertExists()
+                onNode(hasText(row.distanceText)).assertExists()
+            }
+            onNode(hasStartActivityClickAction(WidgetIntents.page(context, rows[1].url))).assertExists()
+            onNode(hasText(rows[2].name)).assertDoesNotExist()
+            onNode(hasStartActivityClickAction(WidgetIntents.page(context, rows[2].url))).assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun mediumShowsThreeTappableRowsUnderAFuelHeaderThatOpensSettings() {
         val entry = state()
         val rows = (entry.content as CheapestNearbyEntry.Content.Stations).rows
@@ -111,6 +127,21 @@ class CheapestNearbyWidgetTest {
             onNode(hasTextEqualTo("€0.400/kWh")).assertExists()
             onNode(hasText("50 kW")).assertExists()
             onNode(hasTextEqualTo(string(com.pumperly.app.R.string.ev_fees))).assertExists()
+        }
+    }
+
+    @Test
+    fun compactPricedChargerKeepsPowerAndRateWithoutASecondLineForFees() {
+        val charger = Fixture.stations("nearest-ev").first().copy(
+            name = "Station A", powerKw = 50.0, price = 0.4, evFees = EvFees(sessionFee = 1.0),
+        )
+        val entry = state(FuelType.EV, api = FakeNearestApi(listOf(charger)))
+        val row = (entry.content as CheapestNearbyEntry.Content.Stations).rows.single()
+        render(entry, CheapestNearbyWidget.COMPACT) {
+            onNode(hasTextEqualTo("Station A")).assertExists()
+            onNode(hasTextEqualTo("${row.distanceText} · 50 kW")).assertExists()
+            onNode(hasTextEqualTo("€0.400/kWh")).assertExists()
+            onNode(hasText(string(com.pumperly.app.R.string.ev_fees))).assertDoesNotExist()
         }
     }
 
