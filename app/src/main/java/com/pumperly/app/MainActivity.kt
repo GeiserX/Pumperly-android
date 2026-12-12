@@ -564,7 +564,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun syncMapFuel() {
-        if (mapReady) MapFuel.saveAfterSession(application, settings)
+        if (!mapReady) return
+        MapFuel.flush()
+        MapFuel.saveAfterSession(application, settings)
     }
 
     override fun onDestroy() {
@@ -580,11 +582,19 @@ internal object MapFuel {
     private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
 
+    // CookieManager throws while the WebView package is missing or updating. The widget must still work.
     fun write(fuel: FuelType) {
-        CookieManager.getInstance().setCookie(
-            AppConfig.BASE_URL,
-            "$PREFIX${fuel.code}; path=/; max-age=31536000; samesite=lax; secure",
-        )
+        runCatching {
+            CookieManager.getInstance().setCookie(
+                AppConfig.BASE_URL,
+                "$PREFIX${fuel.code}; path=/; max-age=31536000; samesite=lax; secure",
+            )
+        }
+    }
+
+    /** Puts the map's cookie on disk, so a choice made on the map survives the process. */
+    fun flush() {
+        runCatching { CookieManager.getInstance().flush() }
     }
 
     suspend fun seed(settings: SharedSettings) = lock.withLock {
@@ -594,7 +604,7 @@ internal object MapFuel {
     fun saveAfterSession(app: Application, settings: SharedSettings) = persistScope.launch {
         lock.withLock {
             val saved = settings.fuel()
-            val code = CookieManager.getInstance().getCookie(AppConfig.BASE_URL)
+            val code = runCatching { CookieManager.getInstance().getCookie(AppConfig.BASE_URL) }.getOrNull()
                 ?.split(';')?.map { it.trim() }
                 ?.firstOrNull { it.startsWith(PREFIX) }?.removePrefix(PREFIX)
             val fuel = FuelType.fromCode(code) ?: return@withLock
