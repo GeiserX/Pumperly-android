@@ -1,15 +1,19 @@
 package com.pumperly.app.ui.error
 
+import android.Manifest
 import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.pumperly.app.core.Fixture
 import com.pumperly.app.core.FuelType
+import com.pumperly.app.core.SharedSettings
 import com.pumperly.app.core.StationCache
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,7 +102,28 @@ class OfflineStationsTest {
     }
 
     @Test
-    fun loadReadsTheSharedCacheFileAndIgnoresAStaleOne() {
+    fun loadRequiresTheCurrentFuelAndANearbyPosition() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val settings = SharedSettings.forContext(app)
+        val cache = StationCache.forContext(app)
+        cache.save(snapshot(savedAt = Instant.now()))
+        settings.saveLocation(40.417, -3.704)
+        settings.setFuel(FuelType.E5)
+        assertNull(OfflineStations.load(app))
+        settings.setFuel(FuelType.B7)
+        settings.saveLocation(41.388, 2.170)
+        assertNull(OfflineStations.load(app))
+        settings.clearLocation()
+        assertNull(OfflineStations.load(app))
+        cache.clear()
+    }
+
+    @Test
+    fun loadReadsTheSharedCacheFileAndIgnoresAStaleOne() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val settings = SharedSettings.forContext(app)
+        settings.setFuel(FuelType.B7)
+        settings.saveLocation(40.417, -3.704)
         val cache = StationCache.forContext(app)
         cache.save(snapshot(savedAt = Instant.now().minusSeconds(20 * 60)))
         assertEquals(3, OfflineStations.stations(OfflineStations.load(app)!!).size)
