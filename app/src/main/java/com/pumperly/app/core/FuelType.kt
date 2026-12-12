@@ -25,7 +25,7 @@ enum class FuelType(val code: String, val category: Category, @StringRes val lab
     EV("EV", Category.ELECTRIC, R.string.fuel_EV),
     ADBLUE("ADBLUE", Category.OTHER, R.string.fuel_ADBLUE);
 
-    /** EV chargers have no price in the API, so they are sorted by distance. */
+    /** Whether to rank by price. EV prices are optional and chargers always rank by distance. */
     val hasPrice: Boolean get() = this != EV
 
     /** Picker sections, in the order the site lists them. */

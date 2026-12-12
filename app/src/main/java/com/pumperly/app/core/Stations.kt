@@ -19,6 +19,25 @@ data class Station(
     val currency: String,
     val distanceKm: Double,
     val powerKw: Double? = null,
+    val evFees: EvFees? = null,
+)
+
+/** Charges in the station currency in addition to the per-kWh rate. */
+@Serializable
+data class EvFees(
+    val sessionFee: Double? = null,
+    val sessionFeeRules: List<SessionFeeRule>? = null,
+    val perMinute: Double? = null,
+    val afterMin: Double? = null,
+)
+
+@Serializable
+data class SessionFeeRule(
+    val fee: Double,
+    val from: String? = null,
+    val to: String? = null,
+    val days: List<Int>? = null,
+    val other: Boolean? = null,
 )
 
 @Serializable
@@ -41,6 +60,7 @@ private data class FeatureCollection(val features: List<Feature>) {
         val currency: String,
         val distanceKm: Double,
         val powerKw: Double? = null,
+        val evFees: EvFees? = null,
     )
 }
 
@@ -79,7 +99,7 @@ object StationsApi {
             Station(
                 id = p.id, externalId = p.externalId, country = p.country, name = p.name,
                 brand = p.brand, city = p.city, latitude = coords[1], longitude = coords[0],
-                price = p.price, currency = p.currency, distanceKm = p.distanceKm, powerKw = p.powerKw,
+                price = p.price, currency = p.currency, distanceKm = p.distanceKm, powerKw = p.powerKw, evFees = p.evFees,
             )
         }
 
