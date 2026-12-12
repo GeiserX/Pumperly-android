@@ -76,6 +76,18 @@ class StringsParityTest {
     }
 
     @Test
+    fun widgetCopyCoversChargingInBothLanguages() {
+        for ((dir, charger) in listOf(english to "chargers", spanish to "puntos de carga")) {
+            val widget = strings(File(dir, "strings_widget.xml"))
+            val settings = strings(File(dir, "strings_settings.xml"))
+            assertTrue(widget.getValue("widget_description").contains(charger))
+            assertTrue(settings.getValue("settings_fuel_footer").contains(charger))
+            assertTrue(settings.getValue("settings_fuel_footer").contains("kWh"))
+        }
+        assertTrue(strings(File(spanish, "strings_widget.xml")).values.none { "gasolineras" in it })
+    }
+
+    @Test
     fun fuelNamesAreTranslated() {
         // Codes that read the same in both languages (AdBlue, Gas) are allowed to match.
         val same = setOf("fuel_ADBLUE", "fuel_category_gas")
