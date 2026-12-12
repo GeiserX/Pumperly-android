@@ -43,7 +43,7 @@ class CheapestNearbyWidgetTest {
         if (cachedAt != null) {
             cache.save(StationCache.Snapshot(cachedAt, fuel, madrid.latitude, madrid.longitude, Fixture.stations("nearest-b7")))
         }
-        WidgetState.refresh(now, fuel, position, api, cache).entry(english)!!
+        WidgetState.refresh(now, fuel, position, api, cache).entry(english, now)!!
     }
 
     private fun render(entry: CheapestNearbyEntry?, size: DpSize, checks: GlanceAppWidgetUnitTest.() -> Unit) =

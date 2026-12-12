@@ -112,15 +112,14 @@ class WidgetRefreshWorker internal constructor(
             )
         }
 
-        /** The hourly refresh, kept as it is when already scheduled. */
+        /** Run even offline so the widget shows the age of cached prices and removes expired rows. */
         fun ensurePeriodic(context: Context) {
             val request = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(
                 TimelineMapping.refreshInterval.toMinutes(), TimeUnit.MINUTES,
             )
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .addTag(PERIODIC)
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
 
         /**
