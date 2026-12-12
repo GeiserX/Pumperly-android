@@ -71,6 +71,22 @@ class CheapestNearbyWidgetTest {
     }
 
     @Test
+    fun shortWideWidgetKeepsTwoTappableRowsAndTheFuelHeader() {
+        val entry = state()
+        val rows = (entry.content as CheapestNearbyEntry.Content.Stations).rows
+        render(entry, CheapestNearbyWidget.COMPACT) {
+            onNode(hasStartActivityClickAction(WidgetIntents.settings(context))).assertExists()
+            rows.take(2).forEach { row ->
+                onNode(hasText(row.name)).assertExists()
+                onNode(hasText(row.distanceText)).assertExists()
+            }
+            onNode(hasStartActivityClickAction(WidgetIntents.page(context, rows[1].url))).assertExists()
+            onNode(hasText(rows[2].name)).assertDoesNotExist()
+            onNode(hasStartActivityClickAction(WidgetIntents.page(context, rows[2].url))).assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun mediumShowsThreeTappableRowsUnderAFuelHeaderThatOpensSettings() {
         val entry = state()
         val rows = (entry.content as CheapestNearbyEntry.Content.Stations).rows

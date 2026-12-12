@@ -50,7 +50,7 @@ import java.util.Locale
  * opens the fuel setting. [WidgetRefreshWorker] fetches; this only draws [WidgetState].
  */
 class CheapestNearbyWidget : GlanceAppWidget() {
-    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM))
+    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, COMPACT, MEDIUM))
 
     override val stateDefinition: GlanceStateDefinition<*> = WidgetStateDefinition
 
@@ -67,8 +67,11 @@ class CheapestNearbyWidget : GlanceAppWidget() {
         /** 2x2 cells. */
         val SMALL = DpSize(110.dp, 110.dp)
 
-        /** 4x2 cells. */
-        val MEDIUM = DpSize(250.dp, 110.dp)
+        /** Short, wide widgets leave room for two single-line rows. */
+        val COMPACT = DpSize(250.dp, 110.dp)
+
+        /** Outer padding, header and spacer, then three two-line rows. */
+        val MEDIUM = DpSize(250.dp, 170.dp)
     }
 }
 
@@ -170,6 +173,13 @@ private fun SmallStation(entry: CheapestNearbyEntry, row: StationRow) {
 @Composable
 private fun MediumStations(entry: CheapestNearbyEntry, rows: List<StationRow>) {
     val context = LocalContext.current
+    val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
+    val compact = LocalSize.current.height < CheapestNearbyWidget.MEDIUM.height * fontScale
+    val visibleRows = when {
+        !compact -> rows
+        LocalSize.current.height < 90.dp * fontScale -> rows.take(1)
+        else -> rows.take(2)
+    }
     Column(modifier = GlanceModifier.fillMaxSize()) {
         Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -182,23 +192,18 @@ private fun MediumStations(entry: CheapestNearbyEntry, rows: List<StationRow>) {
             Header(entry, entry.fuel, GlanceModifier.clickable(actionStartActivity(WidgetIntents.settings(context))))
         }
         Spacer(GlanceModifier.height(4.dp))
-        rows.forEachIndexed { index, row ->
+        visibleRows.forEachIndexed { index, row ->
             Row(
                 modifier = GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)
                     .clickable(actionStartActivity(WidgetIntents.page(context, row.url))),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = GlanceModifier.defaultWeight()) {
-                    Text(
-                        text = row.name,
-                        maxLines = 1,
-                        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                    )
-                    Text(
-                        text = row.distanceText,
-                        maxLines = 1,
-                        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
-                    )
+                if (compact) {
+                    StationDetails(row, GlanceModifier.defaultWeight(), inline = true)
+                } else {
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        StationDetails(row)
+                    }
                 }
                 Spacer(GlanceModifier.width(8.dp))
                 Text(
@@ -213,6 +218,22 @@ private fun MediumStations(entry: CheapestNearbyEntry, rows: List<StationRow>) {
             }
         }
     }
+}
+
+@Composable
+private fun StationDetails(row: StationRow, nameModifier: GlanceModifier = GlanceModifier, inline: Boolean = false) {
+    Text(
+        text = row.name,
+        modifier = nameModifier,
+        maxLines = 1,
+        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+    )
+    if (inline) Spacer(GlanceModifier.width(4.dp))
+    Text(
+        text = row.distanceText,
+        maxLines = 1,
+        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+    )
 }
 
 @Composable
