@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -35,7 +36,7 @@ import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
+import androidx.glance.color.ColorProvider
 import com.pumperly.app.R
 import com.pumperly.app.core.CheapestNearbyEntry
 import com.pumperly.app.core.FuelType
@@ -77,7 +78,7 @@ internal fun Context.locale(): Locale = resources.configuration.locales.get(0) ?
 private const val CLOCK = "\uD83D\uDD52"
 
 /** Pumperly green, darker on a light background so the price stays readable. */
-private val brandGreen = ColorProvider(R.color.widget_price)
+private val brandGreen = ColorProvider(day = Color(0xFF047857), night = Color(0xFF34D399))
 
 /**
  * The widget body for one entry. A null entry means no refresh has finished yet. Taps on the
