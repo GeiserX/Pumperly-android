@@ -50,7 +50,7 @@ class WidgetStateTest {
         directory.deleteRecursively()
     }
 
-    private fun content(state: WidgetState) = state.entry(english)!!.content
+    private fun content(state: WidgetState) = state.entry(english, now)!!.content
 
     @Test
     fun stationsAreTheCheapestThreeAndAreCached() = runTest {
@@ -61,11 +61,24 @@ class WidgetStateTest {
         val rows = (content(state) as CheapestNearbyEntry.Content.Stations).rows
         assertEquals(listOf("Shell Madrid", "Repsol Madrid", "Blanca Madrid"), rows.map { it.name })
         assertEquals(listOf("€1.949", "€1.955", "€1.969"), rows.map { it.valueText })
-        assertNull(state.entry(english)!!.asOf)
+        assertNull(state.entry(english, now)!!.asOf)
         // Asked with the saved position and the widget fuel.
         assertEquals(listOf(Triple(40.417, -3.704, FuelType.B7)), api.calls)
         // The full answer is cached for the offline screen.
         assertEquals(5, cache.load(FuelType.B7, now = now)!!.stations.size)
+    }
+
+    @Test
+    fun stationsShowTheirFetchTimeAfterAnHourAndExpireAfterADay() = runTest {
+        val state = WidgetState.refresh(now, FuelType.B7, madrid, FakeNearestApi(Fixture.stations("nearest-b7")), cache)
+        assertNull(state.entry(english, now.plus(TimelineMapping.refreshInterval))!!.asOf)
+        val later = state.entry(english, now.plus(Duration.ofHours(3)))!!
+        assertEquals(now, later.asOf)
+        assertTrue(later.content is CheapestNearbyEntry.Content.Stations)
+        assertEquals(now, state.entry(english, now.plus(StationCache.MAX_AGE))!!.asOf)
+        val expired = state.entry(english, now.plus(StationCache.MAX_AGE).plusSeconds(1))!!
+        assertEquals(CheapestNearbyEntry.Content.Unavailable, expired.content)
+        assertNull(expired.asOf)
     }
 
     @Test
@@ -107,8 +120,10 @@ class WidgetStateTest {
         cache.save(StationCache.Snapshot(savedAt, FuelType.B7, 40.418, -3.705, Fixture.stations("nearest-b7")))
         val state = WidgetState.refresh(now, FuelType.B7, madrid, FakeNearestApi(fail = true), cache)
         assertEquals(WidgetState.Kind.CACHED, state.kind)
-        val entry = state.entry(english)!!
+        val entry = state.entry(english, now)!!
         assertEquals(savedAt, entry.asOf)
+        val expired = state.entry(english, savedAt.plus(StationCache.MAX_AGE).plusSeconds(1))!!
+        assertEquals(CheapestNearbyEntry.Content.Unavailable, expired.content)
         assertEquals(now, entry.date)
         val rows = (entry.content as CheapestNearbyEntry.Content.Stations).rows
         assertEquals("Shell Madrid", rows.first().name)
@@ -144,7 +159,7 @@ class WidgetStateTest {
         StationCache(directory).clear()
         val bad = WidgetState.refresh(now, FuelType.B7, madrid, FakeNearestApi(fail = true), cache)
 
-        fun next(state: WidgetState) = Duration.between(now, TimelineMapping.nextRefresh(state.entry(english)!!))
+        fun next(state: WidgetState) = Duration.between(now, TimelineMapping.nextRefresh(state.entry(english, now)!!))
         assertEquals(Duration.ofMinutes(60), next(good))
         assertEquals(Duration.ofMinutes(60), next(noLocation))
         assertEquals(Duration.ofMinutes(15), next(cached))
@@ -197,7 +212,7 @@ class WidgetStateTest {
 
     @Test
     fun beforeTheFirstRefreshThereIsNoEntry() {
-        assertNull(WidgetState().entry(english))
+        assertNull(WidgetState().entry(english, now))
         assertFalse(WidgetState().wantsRetry)
     }
 
