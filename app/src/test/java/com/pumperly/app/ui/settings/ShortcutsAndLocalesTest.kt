@@ -63,12 +63,8 @@ class ShortcutsAndLocalesTest {
         assertEquals(R.string.settings_shortcut_long, shortcut.longLabel)
         assertEquals(R.drawable.ic_shortcut_widget_fuel, shortcut.icon)
         assertNotEquals(null, context.getDrawable(shortcut.icon))
-        // The app sits under the picker, so leaving it lands in the app, not on the launcher.
-        assertEquals(2, shortcut.intents.size)
-        assertEquals(
-            Triple("android.intent.action.MAIN", context.packageName, "com.pumperly.app.MainActivity"),
-            shortcut.intents.first(),
-        )
+        // Only the picker receives the launcher's CLEAR_TASK flag.
+        assertEquals(1, shortcut.intents.size)
     }
 
     private fun configuredLocales(): Set<String> {

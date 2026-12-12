@@ -53,6 +53,8 @@ class ManifestWiringTest {
     fun theSettingsScreenHasThePlainThemeAndOpensOnce() {
         val info = activity(SettingsActivity::class.java)
         assertFalse(info.exported)
+        // The launcher adds CLEAR_TASK to the shortcut. Keep the map in its own task.
+        assertTrue(info.taskAffinity.isNullOrEmpty())
         // The splash theme of <application> would show its background under the picker.
         assertEquals(R.style.Theme_Pumperly, info.theme)
         assertEquals(ActivityInfo.LAUNCH_SINGLE_TOP, info.launchMode)
