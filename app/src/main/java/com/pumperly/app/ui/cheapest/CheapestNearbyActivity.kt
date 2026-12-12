@@ -16,16 +16,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.pumperly.app.core.Coordinate
+import com.pumperly.app.core.FuelType
 import com.pumperly.app.core.HttpNearestApi
 import com.pumperly.app.core.Locator
+import com.pumperly.app.core.NearestApi
 import com.pumperly.app.core.SharedSettings
 import com.pumperly.app.core.StationCache
 import com.pumperly.app.widget.WidgetIntents
 import com.pumperly.app.widget.WidgetState
 import com.pumperly.app.widget.locale
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Opened from the "Cheapest nearby" launcher shortcut. It runs the widget's lookup once, with a
@@ -83,9 +87,7 @@ class CheapestNearbyActivity : ComponentActivity() {
                 Position.Denied -> null
                 is Position.At -> found.coordinate
             }
-            val result = WidgetState.refresh(
-                Instant.now(), fuel, position, HttpNearestApi(), StationCache.forContext(this@CheapestNearbyActivity),
-            )
+            val result = refreshNearby(fuel, position, HttpNearestApi())
             result.entry(locale())?.let { state = CheapestNearbyUiState.Ready(it) }
         }
     }
@@ -120,3 +122,9 @@ class CheapestNearbyActivity : ComponentActivity() {
             }
     }
 }
+
+/** Both the prefetched lookup and the offline fallback access the cache synchronously. */
+internal suspend fun Context.refreshNearby(fuel: FuelType, position: Coordinate?, api: NearestApi): WidgetState =
+    withContext(Dispatchers.IO) {
+        WidgetState.refresh(Instant.now(), fuel, position, api, StationCache.forContext(this@refreshNearby))
+    }
