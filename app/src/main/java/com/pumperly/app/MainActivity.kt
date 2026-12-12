@@ -2,6 +2,7 @@ package com.pumperly.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -11,6 +12,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.ValueCallback
 import android.webkit.WebSettings
@@ -32,6 +34,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.pumperly.app.core.AppConfig
+import com.pumperly.app.core.FuelType
 import com.pumperly.app.core.HttpNearestApi
 import com.pumperly.app.core.Locator
 import com.pumperly.app.core.NearbyPrefetcher
@@ -44,10 +47,14 @@ import com.pumperly.app.ui.error.ErrorScreen
 import com.pumperly.app.ui.error.ErrorScreenKind
 import com.pumperly.app.ui.settings.SettingsActivity
 import com.pumperly.app.widget.WidgetRefreshWorker
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
@@ -85,6 +92,12 @@ class MainActivity : ComponentActivity() {
     private val stationCache by lazy { StationCache.forContext(this) }
     private val prefetcher by lazy { NearbyPrefetcher(settings, stationCache, HttpNearestApi(), backgroundScope) }
     private var locationJob: Job? = null
+
+    private var mapReady = false
+    private val pickerClosed = CompletableDeferred<Unit>()
+    private val firstRunPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        pickerClosed.complete(Unit)
+    }
 
     // Activity result launcher for file chooser
     private val fileChooserLauncher = registerForActivityResult(
@@ -156,26 +169,26 @@ class MainActivity : ComponentActivity() {
             else -> BASE_URL
         }
 
-        if (restoredError != null) {
-            pendingUrl = restoredPendingUrl ?: urlToLoad
+        pendingUrl = restoredPendingUrl?.takeIf { isAllowedUrl(it) } ?: urlToLoad
+        currentError = restoredError
+        lifecycleScope.launch {
+            // Wait for the first choice so the very first page renders with that fuel.
+            if (savedInstanceState == null && SettingsActivity.needsFirstRun(settings)) {
+                firstRunPicker.launch(SettingsActivity.intent(this@MainActivity))
+                isSplashReady = true
+                pickerClosed.await()
+            }
+            MapFuel.seed(settings)
+            mapReady = true
             isSplashReady = true
-            showErrorPage(restoredError)
-        } else if (isNetworkAvailable()) {
-            webView.loadUrl(urlToLoad)
-            isSplashReady = true
-        } else {
-            pendingUrl = urlToLoad
-            isSplashReady = true
-            showErrorPage(ShellError.OFFLINE)
-        }
-
-        // First launch: the widget fuel picker opens over the app until it has been left once.
-        // A process restored from saved state has already been past this point.
-        if (savedInstanceState == null) {
-            lifecycleScope.launch {
-                if (SettingsActivity.needsFirstRun(settings)) {
-                    startActivity(SettingsActivity.intent(this@MainActivity))
+            val error = currentError
+            when {
+                error != null -> showErrorPage(error)
+                isNetworkAvailable() -> {
+                    webView.loadUrl(pendingUrl ?: BASE_URL)
+                    pendingUrl = null
                 }
+                else -> showErrorPage(ShellError.OFFLINE)
             }
         }
     }
@@ -465,6 +478,11 @@ class MainActivity : ComponentActivity() {
         intent.data?.let { uri ->
             val url = uri.toString()
             if (isAllowedUrl(url)) {
+                if (!mapReady) {
+                    pendingUrl = url
+                    currentError = null
+                    return
+                }
                 if (isNetworkAvailable()) {
                     pendingUrl = null
                     hideErrorPage()
@@ -499,6 +517,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        syncMapFuel()
         webView.onResume()
         refreshSavedLocation()
     }
@@ -540,11 +559,49 @@ class MainActivity : ComponentActivity() {
         // onResume starts a new one. Cancelling the job also stops the platform request.
         locationJob?.cancel()
         webView.onPause()
+        syncMapFuel()
         super.onPause()
+    }
+
+    private fun syncMapFuel() {
+        if (mapReady) MapFuel.saveAfterSession(application, settings)
     }
 
     override fun onDestroy() {
         webView.destroy()
         super.onDestroy()
+    }
+}
+
+/** The map stores a plain fuel code. Shared station and route links leave this cookie alone. */
+internal object MapFuel {
+    private const val PREFIX = "pumperly-fuel="
+    // A pause can be followed immediately by destruction or another resume.
+    private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Mutex()
+
+    fun write(fuel: FuelType) {
+        CookieManager.getInstance().setCookie(
+            AppConfig.BASE_URL,
+            "$PREFIX${fuel.code}; path=/; max-age=31536000; samesite=lax; secure",
+        )
+    }
+
+    suspend fun seed(settings: SharedSettings) = lock.withLock {
+        write(settings.fuel())
+    }
+
+    fun saveAfterSession(app: Application, settings: SharedSettings) = persistScope.launch {
+        lock.withLock {
+            val saved = settings.fuel()
+            val code = CookieManager.getInstance().getCookie(AppConfig.BASE_URL)
+                ?.split(';')?.map { it.trim() }
+                ?.firstOrNull { it.startsWith(PREFIX) }?.removePrefix(PREFIX)
+            val fuel = FuelType.fromCode(code) ?: return@withLock
+            if (fuel != saved) {
+                settings.setFuel(fuel)
+                WidgetRefreshWorker.refreshNow(app)
+            }
+        }
     }
 }
