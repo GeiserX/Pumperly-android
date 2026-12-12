@@ -91,8 +91,15 @@ object TimelineMapping {
     /** The stations the rows show, in the same order. */
     fun topStations(stations: List<Station>, fuel: FuelType, limit: Int = MAX_ROWS): List<Station> {
         val sorted = if (fuel.hasPrice) {
-            stations.filter { it.price != null }
-                .sortedWith(compareBy<Station>({ it.price }, { it.distanceKm }))
+            val priced = stations.filter { it.price != null }
+            if (priced.all { it.priceEur != null }) {
+                priced.sortedWith(compareBy<Station>({ it.priceEur }, { it.distanceKm }))
+            } else {
+                // Old servers and incomplete exchange rates leave no common price for all rows.
+                val currency = priced.minByOrNull { it.distanceKm }?.currency
+                priced.filter { it.currency == currency }
+                    .sortedWith(compareBy<Station>({ it.price }, { it.distanceKm }))
+            }
         } else {
             stations.sortedBy { it.distanceKm }
         }

@@ -50,7 +50,8 @@ class StationsDecodingTest {
         assertEquals("pumperly.com", uri.host)
         assertEquals("/api/stations/nearest", uri.path)
         val query = uri.rawQuery.split("&").associate { it.substringBefore("=") to it.substringAfter("=") }
-        assertEquals(mapOf("lat" to "40.417", "lon" to "-3.704", "radius_km" to "10", "fuel" to "E5", "limit" to "50"), query)
+        assertEquals(mapOf("lat" to "40.417", "lon" to "-3.704", "radius_km" to "10", "fuel" to "E5", "limit" to "50", "sort" to "price"), query)
+        assertTrue("sort=" !in StationsApi.nearestUrl(0.0, 0.0, FuelType.EV))
     }
 
     @Test
