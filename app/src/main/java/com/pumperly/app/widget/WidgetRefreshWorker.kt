@@ -117,6 +117,8 @@ class WidgetRefreshWorker internal constructor(
             val request = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(
                 TimelineMapping.refreshInterval.toMinutes(), TimeUnit.MINUTES,
             )
+                // The worker scheduling this has just refreshed. Avoid a second immediate run.
+                .setInitialDelay(TimelineMapping.refreshInterval.toMinutes(), TimeUnit.MINUTES)
                 .addTag(PERIODIC)
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)

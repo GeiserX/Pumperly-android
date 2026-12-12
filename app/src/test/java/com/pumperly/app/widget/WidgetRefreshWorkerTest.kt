@@ -104,6 +104,7 @@ class WidgetRefreshWorkerTest {
     private fun assertHourly() {
         val periodic = pending(WidgetRefreshWorker.PERIODIC).single()
         assertEquals(Duration.ofMinutes(60).toMillis(), periodic.periodicityInfo!!.repeatIntervalMillis)
+        assertEquals(Duration.ofMinutes(60).toMillis(), periodic.initialDelayMillis)
         assertEquals(NetworkType.NOT_REQUIRED, periodic.constraints.requiredNetworkType)
     }
 
