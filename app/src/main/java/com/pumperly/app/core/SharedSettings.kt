@@ -13,12 +13,15 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import java.io.File
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 // A corrupt file reads as empty settings (default fuel, first run) instead of throwing on every
 // read until the user clears app data. iOS UserDefaults never fails that way either.
@@ -72,6 +75,16 @@ class SharedSettings(private val store: DataStore<Preferences>) {
             it.remove(LATITUDE)
             it.remove(LONGITUDE)
             it.remove(LOCATION_DATE)
+        }
+    }
+
+    /** On permission loss, discard both the fix and the stations fetched around it. */
+    suspend fun clearLocationAndCache(cache: StationCache) = withContext(Dispatchers.IO) {
+        cache.clear()
+        try {
+            clearLocation()
+        } catch (_: IOException) {
+            // A storage failure must not prevent replacing the visible rows with the permission prompt.
         }
     }
 
