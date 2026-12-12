@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Ajustes</string>
-    <string name="settings_intro">Pumperly añade a tu pantalla de inicio el widget «Lo más barato cerca». Elige el combustible que muestra; puedes cambiarlo después desde el widget o manteniendo pulsado el icono de la app.</string>
-    <string name="settings_fuel_footer">El widget «Lo más barato cerca» muestra las gasolineras cercanas con el precio de este combustible.</string>
+    <string name="settings_intro">Elige un combustible o la carga eléctrica para el widget «Estaciones cercanas». Puedes cambiar la selección desde el widget o manteniendo pulsado el icono de la app.</string>
+    <string name="settings_fuel_footer">El widget muestra el combustible más barato de la zona. Para la carga eléctrica, muestra los puntos de carga más cercanos con su potencia y el precio por kWh cuando se conocen.</string>
     <string name="settings_done">Hecho</string>
     <string name="settings_shortcut_short">Combustible</string>
     <string name="settings_shortcut_long">Combustible del widget</string>
