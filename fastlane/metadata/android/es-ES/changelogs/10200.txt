@@ -1,7 +1,7 @@
 - Los cargadores muestran su precio por kWh y avisan de tarifas extra
-- Las estaciones cercanas ya no se ordenan comparando precios en monedas distintas
+- Ya no se mezclan monedas al ordenar estaciones cercanas por precio
 - El mapa y el widget usan el mismo combustible
 - Atrás sigue funcionando al volver a la app
 - El widget indica la antigüedad de sus precios, ajusta sus filas y borra tu ubicación si retiras el permiso
-- Las estaciones sin conexión coinciden con tu combustible y tu zona
+- Sin conexión, se muestran las estaciones de tu combustible y tu zona actuales
 - Textos más claros para cargadores y mejor contraste en el tema claro

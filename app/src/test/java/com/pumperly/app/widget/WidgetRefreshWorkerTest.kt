@@ -137,6 +137,19 @@ class WidgetRefreshWorkerTest {
     }
 
     @Test
+    fun aStaleFirstRefreshLeavesTheStoreEmptyAndSchedulesTheHourlyRun() = runTest {
+        settings.saveLocation(40.417, -3.704, now)
+        api.duringFetch = { settings.setFuel(FuelType.E5) }
+
+        assertEquals(WidgetState(), run())
+        assertNull(cache.load(now = now))
+        assertEquals(0, redraws)
+        assertHourly()
+        assertTrue(pending(WidgetRefreshWorker.NOW).isEmpty())
+        assertTrue(pending(WidgetRefreshWorker.RETRY).isEmpty())
+    }
+
+    @Test
     fun periodicResultCannotReplaceTheNewFuelOrItsSnapshot() = runTest {
         settings.saveLocation(40.417, -3.704, now)
         val newer = WidgetState(now.toEpochMilli(), FuelType.E5.code, WidgetState.Kind.EMPTY)
@@ -166,7 +179,7 @@ class WidgetRefreshWorkerTest {
         assertEquals(newer, run(tags = listOf(WidgetRefreshWorker.PERIODIC)))
         assertEquals(snapshot, cache.load(now = now))
         assertEquals(0, redraws)
-        assertTrue(pending(WidgetRefreshWorker.PERIODIC).isEmpty())
+        assertHourly()
     }
 
     @Test

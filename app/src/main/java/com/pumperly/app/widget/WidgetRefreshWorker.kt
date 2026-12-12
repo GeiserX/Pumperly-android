@@ -78,9 +78,14 @@ class WidgetRefreshWorker internal constructor(
             cancelAll(applicationContext)
             return Result.success()
         }
-        val state = denied ?: refreshIfCurrent() ?: return Result.success()
-        deps.redraw()
-        scheduleAfter(applicationContext, state, fromRetry = RETRY in tags)
+        val state = denied ?: refreshIfCurrent()
+        if (state == null) {
+            // Even the first refresh can go stale. Keep the hourly run without replacing newer work.
+            ensurePeriodic(applicationContext)
+        } else {
+            deps.redraw()
+            scheduleAfter(applicationContext, state, fromRetry = RETRY in tags)
+        }
         return Result.success()
     }
 

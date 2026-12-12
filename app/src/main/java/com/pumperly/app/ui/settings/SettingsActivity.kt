@@ -71,9 +71,7 @@ class SettingsActivity : ComponentActivity() {
         // so quick taps reach DataStore in tap order and the last tap wins. Every tap is written,
         // even one on the fuel already shown: the shown value can lag a tap that is still saving.
         persistScope.launch(Dispatchers.Main.immediate) {
-            // Cookie first: a map sync that runs between these writes must not see the old fuel there.
-            MapFuel.write(fuel)
-            settings.setFuel(fuel)
+            MapFuel.pick(settings, fuel)
             settings.setHasChosenFuel(true)
             (application as? WidgetFuelListener)?.onWidgetFuelChanged(fuel)
         }
