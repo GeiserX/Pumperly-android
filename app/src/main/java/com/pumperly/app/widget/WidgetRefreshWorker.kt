@@ -80,8 +80,18 @@ class WidgetRefreshWorker internal constructor(
         val fuel = deps.settings.fuel()
         // Without permission no position is used or sent, even one saved earlier.
         val position = if (allowed) deps.settings.lastLocation(now) else null
-        val state = WidgetState.refresh(now, fuel, position, deps.api, deps.cache)
-        deps.store.updateData { state }
+        var snapshot: StationCache.Snapshot? = null
+        val state = WidgetState.refresh(now, fuel, position, deps.api, deps.cache) { snapshot = it }
+        // Periodic and retry work can finish after a fuel change. Serialize both writes
+        // with the new worker and leave its retry schedule alone if this answer lost.
+        var accepted = false
+        deps.store.updateData { current ->
+            if (deps.settings.fuel() != fuel) return@updateData current
+            snapshot?.let { runCatching { deps.cache.save(it) } }
+            accepted = true
+            state
+        }
+        if (!accepted) return Result.success()
         deps.redraw()
         scheduleAfter(applicationContext, state, fromRetry = RETRY in tags)
         return Result.success()
