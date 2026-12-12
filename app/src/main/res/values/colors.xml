@@ -2,6 +2,7 @@
 <resources>
     <color name="pumperly_green">#FF34D399</color>
     <color name="pumperly_green_dark">#FF047857</color>
+    <color name="widget_price">@color/pumperly_green_dark</color>
     <color name="white">#FFFFFFFF</color>
     <color name="black">#FF000000</color>
     <color name="surface_light">#FFFFFFFF</color>

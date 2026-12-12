@@ -4,6 +4,7 @@ import java.io.IOException
 import java.time.Instant
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -97,6 +98,40 @@ class TimelineMappingTest {
         val unknown = station("C", null, 2.0, "Station C")
         val rows = TimelineMapping.rows(listOf(unknown, cheaper, charger), FuelType.EV, english)
         assertEquals(listOf("50 kW · €0.400/kWh", "€0.300/kWh", null), rows.map { it.valueText })
+    }
+
+    @Test
+    fun onlyEvRowsWithFeeDetailsShowTheMarker() {
+        val charger = station("A", 0.4, 0.5, "Station A")
+        for (fees in listOf(
+            EvFees(sessionFee = 1.0),
+            EvFees(sessionFeeRules = listOf(SessionFeeRule(1.0))),
+            EvFees(perMinute = 0.1),
+            EvFees(afterMin = 30.0),
+        )) {
+            val station = charger.copy(evFees = fees)
+            assertTrue(TimelineMapping.row(station, FuelType.EV).hasFees)
+            assertFalse(TimelineMapping.row(station, FuelType.B7).hasFees)
+        }
+        for (fees in listOf(null, EvFees(), EvFees(sessionFeeRules = emptyList()))) {
+            assertFalse(TimelineMapping.row(charger.copy(evFees = fees), FuelType.EV).hasFees)
+        }
+    }
+
+    @Test
+    fun invalidFeesAreIgnoredOnlyForTheAffectedCharger() {
+        val chargers = StationsApi.decode(
+            """{"features":[
+                {"geometry":{"coordinates":[0,0]},"properties":{
+                    "id":"A","externalId":"A","country":"ES","city":"","name":"Station A",
+                    "distanceKm":0.5,"currency":"EUR","evFees":{"sessionFeeRules":[{}]}}},
+                {"geometry":{"coordinates":[0,0]},"properties":{
+                    "id":"B","externalId":"B","country":"ES","city":"","name":"Station B",
+                    "distanceKm":1,"currency":"EUR","evFees":{"perMinute":0.1}}}
+            ]}""",
+        )
+        assertEquals(listOf("A", "B"), chargers.map { it.id })
+        assertEquals(listOf(null, EvFees(perMinute = 0.1)), chargers.map { it.evFees })
     }
 
     @Test

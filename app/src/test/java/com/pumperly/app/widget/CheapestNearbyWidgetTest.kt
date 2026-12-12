@@ -10,6 +10,7 @@ import androidx.glance.testing.unit.hasTextEqualTo
 import androidx.test.core.app.ApplicationProvider
 import com.pumperly.app.core.CheapestNearbyEntry
 import com.pumperly.app.core.Coordinate
+import com.pumperly.app.core.EvFees
 import com.pumperly.app.core.Fixture
 import com.pumperly.app.core.FuelType
 import com.pumperly.app.core.StationCache
@@ -93,6 +94,23 @@ class CheapestNearbyWidgetTest {
         render(entry, CheapestNearbyWidget.SMALL) {
             onNode(hasText("360 kW")).assertExists()
             onNode(hasText("EV charging")).assertExists()
+        }
+    }
+
+    @Test
+    fun pricedChargerShowsJustTheRateInSmallAndPowerAndFeesInMedium() {
+        val charger = Fixture.stations("nearest-ev").first().copy(
+            name = "Station A", powerKw = 50.0, price = 0.4, evFees = EvFees(sessionFee = 1.0),
+        )
+        val entry = state(FuelType.EV, api = FakeNearestApi(listOf(charger)))
+        render(entry, CheapestNearbyWidget.SMALL) {
+            onNode(hasTextEqualTo("€0.400/kWh")).assertExists()
+            onNode(hasText("50 kW")).assertDoesNotExist()
+        }
+        render(entry, CheapestNearbyWidget.MEDIUM) {
+            onNode(hasTextEqualTo("€0.400/kWh")).assertExists()
+            onNode(hasText("50 kW")).assertExists()
+            onNode(hasTextEqualTo(string(com.pumperly.app.R.string.ev_fees))).assertExists()
         }
     }
 

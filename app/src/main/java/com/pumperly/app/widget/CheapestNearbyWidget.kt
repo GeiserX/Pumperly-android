@@ -2,7 +2,6 @@ package com.pumperly.app.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -19,7 +18,6 @@ import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
-import androidx.glance.color.ColorProvider
 import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
@@ -37,6 +35,7 @@ import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import com.pumperly.app.R
 import com.pumperly.app.core.CheapestNearbyEntry
 import com.pumperly.app.core.FuelType
@@ -78,7 +77,7 @@ internal fun Context.locale(): Locale = resources.configuration.locales.get(0) ?
 private const val CLOCK = "\uD83D\uDD52"
 
 /** Pumperly green, darker on a light background so the price stays readable. */
-private val brandGreen = ColorProvider(day = Color(0xFF047857), night = Color(0xFF34D399))
+private val brandGreen = ColorProvider(R.color.widget_price)
 
 /**
  * The widget body for one entry. A null entry means no refresh has finished yet. Taps on the
@@ -150,9 +149,13 @@ private fun SmallStation(entry: CheapestNearbyEntry, row: StationRow) {
         Header(entry, entry.fuel, GlanceModifier.fillMaxWidth())
         Spacer(GlanceModifier.defaultWeight())
         Text(
-            text = row.valueText ?: "—",
+            text = row.compactValueText ?: "—",
             maxLines = 1,
-            style = TextStyle(color = brandGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(
+                color = brandGreen,
+                fontSize = if (entry.fuel == FuelType.EV && row.priceText != null) 13.sp else 24.sp,
+                fontWeight = FontWeight.Bold,
+            ),
         )
         Text(
             text = row.name,
@@ -195,21 +198,32 @@ private fun MediumStations(entry: CheapestNearbyEntry, rows: List<StationRow>) {
                         style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium),
                     )
                     Text(
-                        text = row.distanceText,
+                        text = if (row.powerText != null && row.priceText != null) {
+                            "${row.distanceText} · ${row.powerText}"
+                        } else row.distanceText,
                         maxLines = 1,
                         style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
                     )
                 }
                 Spacer(GlanceModifier.width(8.dp))
-                Text(
-                    text = row.valueText ?: "—",
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = if (index == 0) brandGreen else GlanceTheme.colors.onSurface,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = row.compactValueText ?: "—",
+                        maxLines = 1,
+                        style = TextStyle(
+                            color = if (index == 0) brandGreen else GlanceTheme.colors.onSurface,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                    if (row.hasFees) {
+                        Text(
+                            text = context.getString(R.string.ev_fees),
+                            maxLines = 1,
+                            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
+                        )
+                    }
+                }
             }
         }
     }

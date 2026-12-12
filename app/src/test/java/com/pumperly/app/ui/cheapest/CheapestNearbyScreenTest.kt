@@ -22,6 +22,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.pumperly.app.R
 import com.pumperly.app.core.CheapestNearbyEntry
 import com.pumperly.app.core.Coordinate
+import com.pumperly.app.core.EvFees
 import com.pumperly.app.core.Fixture
 import com.pumperly.app.core.FuelType
 import com.pumperly.app.core.TimelineMapping
@@ -74,6 +75,26 @@ class CheapestNearbyScreenTest {
         compose.onNodeWithText("€1.949").assertExists()
         compose.onNodeWithText("Shell Madrid").performClick()
         assertEquals((entry.content as CheapestNearbyEntry.Content.Stations).rows.first().url, opened.single())
+    }
+
+    @Test
+    fun largeTextLeavesRoomForTheChargerNameAndFeeMarker() {
+        val charger = Fixture.stations("nearest-ev").first().copy(
+            name = "Station A", powerKw = 50.0, price = 0.4, evFees = EvFees(perMinute = 0.1),
+        )
+        val entry = TimelineMapping.entry(now, FuelType.EV, Result.success(listOf(charger)), Locale.US)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                CheapestNearbyScreen(
+                    state = CheapestNearbyUiState.Ready(entry),
+                    onOpenStation = {}, onRetry = {}, onChangeFuel = {}, onOpenApp = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Station A", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("50 kW · €0.400/kWh", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.ev_fees), useUnmergedTree = true)
+            .performScrollTo().assertIsDisplayed()
     }
 
     @Test
