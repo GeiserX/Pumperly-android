@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -35,9 +36,6 @@ object FuelPickerTags {
     const val DONE = "settings.done"
     fun fuel(fuel: FuelType) = "settings.fuel.${fuel.code}"
 }
-
-private val BrandGreen = Color(0xFF34D399)
-private val BrandGreenDark = Color(0xFF2BB584)
 
 /**
  * The one setting the widget needs: which fuel's price it shows. Ported from pumperly-ios
@@ -120,9 +118,9 @@ fun FuelPickerScreen(
 @Composable
 fun SettingsTheme(content: @Composable () -> Unit) {
     val colors = if (isSystemInDarkTheme()) {
-        darkColorScheme(primary = BrandGreen, onPrimary = Color.Black)
+        darkColorScheme(primary = colorResource(R.color.pumperly_green), onPrimary = Color.Black)
     } else {
-        lightColorScheme(primary = BrandGreenDark, onPrimary = Color.Black)
+        lightColorScheme(primary = colorResource(R.color.pumperly_green_dark), onPrimary = Color.White)
     }
     MaterialTheme(colorScheme = colors, content = content)
 }

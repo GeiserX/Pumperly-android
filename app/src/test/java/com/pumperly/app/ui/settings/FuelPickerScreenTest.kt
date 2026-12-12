@@ -1,5 +1,7 @@
 package com.pumperly.app.ui.settings
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -11,10 +13,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import com.pumperly.app.core.FuelType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The picker on its own, with its state passed in. */
 @RunWith(RobolectricTestRunner::class)
@@ -40,6 +44,19 @@ class FuelPickerScreenTest {
 
     private fun scrollTo(fuel: FuelType) =
         compose.onNodeWithTag(FuelPickerTags.LIST).performScrollToNode(hasTestTag(FuelPickerTags.fuel(fuel)))
+
+    @Test
+    @Config(qualifiers = "notnight")
+    fun lightThemeHeadingsHaveReadableContrast() {
+        var contrast = 0f
+        compose.setContent {
+            SettingsTheme {
+                val colors = MaterialTheme.colorScheme
+                contrast = (colors.background.luminance() + 0.05f) / (colors.primary.luminance() + 0.05f)
+            }
+        }
+        compose.runOnIdle { assertTrue("Heading contrast: $contrast", contrast >= 4.5f) }
+    }
 
     @Test
     fun firstRunShowsTheIntroAndEveryFuel() {
