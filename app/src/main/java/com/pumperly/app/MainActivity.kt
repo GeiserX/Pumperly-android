@@ -353,8 +353,13 @@ class MainActivity : ComponentActivity() {
                 if (webView.canGoBack()) {
                     webView.goBack()
                 } else {
+                    // Let Android handle the root. It can background this same activity.
                     isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+                    try {
+                        onBackPressedDispatcher.onBackPressed()
+                    } finally {
+                        isEnabled = true
+                    }
                 }
             }
         })
