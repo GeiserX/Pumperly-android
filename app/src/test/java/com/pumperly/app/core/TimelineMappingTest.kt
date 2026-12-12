@@ -51,6 +51,26 @@ class TimelineMappingTest {
     }
 
     @Test
+    fun evKeepsFeesAndShowsOptionalRatesInDistanceOrder() {
+        val charger = StationsApi.decode(
+            """{"features":[{"geometry":{"coordinates":[0,0]},"properties":{
+                "id":"A","externalId":"A","country":"ES","city":"","name":"Station A",
+                "distanceKm":0.5,"powerKw":50,"price":0.4,"currency":"EUR",
+                "evFees":{"sessionFee":1,"perMinute":0.1,"afterMin":30,
+                          "sessionFeeRules":[{"fee":1,"from":"08:00","days":[1]}]}
+            }}]}""",
+        ).single()
+        assertEquals(
+            EvFees(1.0, listOf(SessionFeeRule(1.0, from = "08:00", days = listOf(1))), 0.1, 30.0),
+            charger.evFees,
+        )
+        val cheaper = station("B", 0.3, 1.0, "Station B")
+        val unknown = station("C", null, 2.0, "Station C")
+        val rows = TimelineMapping.rows(listOf(unknown, cheaper, charger), FuelType.EV, english)
+        assertEquals(listOf("50 kW · €0.400/kWh", "€0.300/kWh", null), rows.map { it.valueText })
+    }
+
+    @Test
     fun atMostThreeRows() {
         val stations = (0 until 10).map { station("$it", price = 1.5 + it / 100.0, distance = 1.0) }
         assertEquals(3, TimelineMapping.rows(stations, FuelType.B7, english).size)
