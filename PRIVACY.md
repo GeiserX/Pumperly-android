@@ -1,6 +1,6 @@
 # Privacy Policy: Pumperly for Android
 
-Pumperly for Android shows the Pumperly website, https://pumperly.com, and adds a home-screen widget, a "Cheapest nearby" screen and an offline list. It has no accounts, no ads, no analytics and no tracking, and we never sell data.
+Pumperly for Android shows the Pumperly website, https://pumperly.com, and adds a home-screen widget, a "Cheapest nearby" screen and an offline list. The app itself has no accounts, no ads, no analytics and no tracking, and we never sell data. The website it shows counts page views with Umami, a cookieless analytics tool we run on our own servers (see "What the website does").
 
 ## What the app uses
 
@@ -18,6 +18,8 @@ Pumperly for Android shows the Pumperly website, https://pumperly.com, and adds 
 
 Everything you do inside the app's web view happens on pumperly.com and follows the website's privacy policy: https://pumperly.com/en/privacy
 
+The website counts visits with our own installation of Umami, without cookies. Page records leave out URL query parameters, so they hold no position. Umami uses your IP address to count the visit and derive an approximate location (country and city), but does not store the address itself. Address searches you type go to the website's geocoding service to find the place. The website's policy above gives the details.
+
 ## What we do not do
 
 - No account, sign-in or registration.
@@ -28,4 +30,4 @@ Everything you do inside the app's web view happens on pumperly.com and follows 
 
 support@pumperly.com
 
-Last updated: October 2026.
+Last updated: December 2026.
