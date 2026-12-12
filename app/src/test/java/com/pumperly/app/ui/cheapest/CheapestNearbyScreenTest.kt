@@ -1,23 +1,38 @@
 package com.pumperly.app.ui.cheapest
 
 import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.pumperly.app.R
 import com.pumperly.app.core.CheapestNearbyEntry
+import com.pumperly.app.core.Coordinate
 import com.pumperly.app.core.Fixture
 import com.pumperly.app.core.FuelType
 import com.pumperly.app.core.TimelineMapping
+import com.pumperly.app.widget.FakeNearestApi
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -98,6 +113,42 @@ class CheapestNearbyScreenTest {
         compose.onNodeWithText(context.getString(R.string.widget_unavailable)).assertExists()
         compose.onNodeWithText(context.getString(R.string.cheapest_retry)).performClick()
         assertEquals(listOf("retry"), actions)
+    }
+
+    @Test
+    fun retryScrollsIntoViewWithLargeTextInAShortWindow() {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                Box(Modifier.height(240.dp)) {
+                    CheapestNearbyScreen(
+                        state = CheapestNearbyUiState.Ready(entry(Result.failure(IOException("offline")))),
+                        onOpenStation = {}, onRetry = { actions += "retry" }, onChangeFuel = {}, onOpenApp = {},
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText(context.getString(R.string.cheapest_retry))
+            .performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf("retry"), actions)
+    }
+
+    @Test
+    fun refreshOpensStationCacheOffTheCallingThread() {
+        val caller = Thread.currentThread()
+        val directory = File(context.cacheDir, "nearby-test")
+        val wrapped = object : ContextWrapper(context) {
+            override fun getFilesDir(): File {
+                assertNotSame(caller, Thread.currentThread())
+                return directory
+            }
+        }
+        try {
+            val api = FakeNearestApi()
+            runBlocking { wrapped.refreshNearby(FuelType.B7, Coordinate(0.0, 0.0), api) }
+            assertEquals(1, api.calls.size)
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 
     @Test

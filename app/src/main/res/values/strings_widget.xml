@@ -5,7 +5,7 @@
     <string name="widget_description">The cheapest stations near you for your fuel.</string>
     <string name="widget_needs_location">Open Pumperly and allow location to see stations near you.</string>
     <string name="widget_empty">No stations with this fuel within 10 km.</string>
-    <string name="widget_unavailable">Prices are unavailable right now. Trying again soon.</string>
+    <string name="widget_unavailable">Nearby stations are unavailable right now.</string>
     <string name="widget_loading">Updating…</string>
     <!-- Rows from the offline copy, with the time they were fetched. -->
     <string name="widget_as_of">As of %1$s</string>
