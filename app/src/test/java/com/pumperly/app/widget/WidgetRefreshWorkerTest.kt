@@ -135,6 +135,22 @@ class WidgetRefreshWorkerTest {
     }
 
     @Test
+    fun periodicResultCannotReplaceTheNewFuelOrItsSnapshot() = runTest {
+        settings.saveLocation(40.417, -3.704, now)
+        val newer = WidgetState(now.toEpochMilli(), FuelType.E5.code, WidgetState.Kind.EMPTY)
+        api.duringFetch = {
+            settings.setFuel(FuelType.E5)
+            deps.store.updateData { newer }
+            cache.save(StationCache.Snapshot(now, FuelType.E5, 40.417, -3.704, emptyList()))
+        }
+
+        assertEquals(newer, run(tags = listOf(WidgetRefreshWorker.PERIODIC)))
+        assertEquals(FuelType.B7, api.calls.single().third)
+        assertEquals(FuelType.E5, cache.load(now = now)?.fuel)
+        assertEquals(0, redraws)
+    }
+
+    @Test
     fun failureRetriesIn15Minutes() = runTest {
         settings.saveLocation(40.417, -3.704, now)
         api.fail = true
