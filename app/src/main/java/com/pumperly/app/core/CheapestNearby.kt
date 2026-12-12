@@ -16,10 +16,15 @@ data class StationRow(
     val id: String,
     val name: String,
     val distanceText: String,
-    /** Price for fuel or power and per-kWh price for EV, when known. */
-    val valueText: String?,
+    val priceText: String?,
+    val powerText: String?,
+    val hasFees: Boolean,
     val url: String,
-)
+) {
+    val compactValueText: String? get() = priceText ?: powerText
+    val valueText: String? get() =
+        if (powerText != null && priceText != null) "$powerText · $priceText" else compactValueText
+}
 
 /** What the widget, the offline screen and the "Cheapest nearby" screen show at one moment. */
 data class CheapestNearbyEntry(
@@ -77,14 +82,11 @@ object TimelineMapping {
         id = station.id,
         name = displayName(station),
         distanceText = formatDistance(station.distanceKm, locale),
-        valueText = if (fuel.hasPrice) {
-            station.price?.let { formatPrice(it, station.currency, locale) }
-        } else {
-            listOfNotNull(
-                station.powerKw?.let { formatPower(it, locale) },
-                station.price?.let { formatPrice(it, station.currency, locale) + "/kWh" },
-            ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+        priceText = station.price?.let {
+            formatPrice(it, station.currency, locale) + if (fuel == FuelType.EV) "/kWh" else ""
         },
+        powerText = if (fuel == FuelType.EV) station.powerKw?.let { formatPower(it, locale) } else null,
+        hasFees = fuel == FuelType.EV && station.evFees?.hasFees == true,
         url = StationsApi.pageUrl(station, fuel),
     )
 

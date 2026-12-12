@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_title">Estaciones cercanas</string>
+    <string name="ev_fees">+ tarifas</string>
     <string name="widget_description">Encuentra el combustible más barato de la zona o los puntos de carga más cercanos.</string>
     <string name="widget_needs_location">Abre Pumperly y permite el acceso a tu ubicación para ver las estaciones cercanas.</string>
     <string name="widget_empty">No hay estaciones para esta selección en un radio de 10 km.</string>

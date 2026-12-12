@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_title">Settings</string>
     <string name="settings_intro">Choose a fuel or EV charging for the Nearby stations widget. You can change your selection from the widget or by touching and holding the app icon.</string>
-    <string name="settings_fuel_footer">The widget shows the cheapest fuel nearby. For EV charging, it lists the nearest chargers with power and price per kWh when available.</string>
+    <string name="settings_fuel_footer">The widget shows where to find the cheapest fuel nearby. For EV charging, it lists the nearest chargers with power and price per kWh when available.</string>
     <string name="settings_done">Done</string>
     <string name="settings_shortcut_short">Widget fuel</string>
     <string name="settings_shortcut_long">Change the widget fuel</string>

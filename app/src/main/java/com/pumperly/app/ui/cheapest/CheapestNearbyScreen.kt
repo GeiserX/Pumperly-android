@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,7 +119,7 @@ private fun Answer(
     when (val content = entry.content) {
         is CheapestNearbyEntry.Content.Stations -> Column {
             content.rows.forEachIndexed { index, row ->
-                StationLine(row, cheapest = index == 0, onClick = { onOpenStation(row.url) })
+                StationLine(row, entry.fuel, cheapest = index == 0) { onOpenStation(row.url) }
                 if (index < content.rows.lastIndex) HorizontalDivider()
             }
         }
@@ -129,7 +130,7 @@ private fun Answer(
 }
 
 @Composable
-private fun StationLine(row: StationRow, cheapest: Boolean, onClick: () -> Unit) {
+private fun StationLine(row: StationRow, fuel: FuelType, cheapest: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp).testTag("row"),
         verticalAlignment = Alignment.CenterVertically,
@@ -139,12 +140,16 @@ private fun StationLine(row: StationRow, cheapest: Boolean, onClick: () -> Unit)
             Text(row.distanceText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
-        Text(
-            row.valueText ?: "—",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = if (cheapest) brandGreen() else MaterialTheme.colorScheme.onSurface,
-        )
+        val valueModifier = if (fuel == FuelType.EV) Modifier.weight(1f) else Modifier
+        Column(valueModifier, horizontalAlignment = Alignment.End) {
+            Text(
+                row.valueText ?: "—",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (cheapest) brandGreen() else MaterialTheme.colorScheme.onSurface,
+            )
+            if (row.hasFees) Text(stringResource(R.string.ev_fees), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
@@ -160,4 +165,6 @@ private fun Message(text: Int, action: Int, onAction: () -> Unit) {
 /** Pumperly green, darker on a light background so the price stays readable. */
 @Composable
 private fun brandGreen(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF34D399) else Color(0xFF047857)
+    colorResource(
+        if (MaterialTheme.colorScheme.background.luminance() < 0.5f) R.color.pumperly_green else R.color.pumperly_green_dark,
+    )

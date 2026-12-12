@@ -3,6 +3,7 @@ package com.pumperly.app.core
 import java.net.URLEncoder
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 /** One station from `GET /api/stations/nearest` (a GeoJSON feature, flattened). */
 @Serializable
@@ -30,7 +31,10 @@ data class EvFees(
     val sessionFeeRules: List<SessionFeeRule>? = null,
     val perMinute: Double? = null,
     val afterMin: Double? = null,
-)
+) {
+    val hasFees: Boolean get() =
+        sessionFee != null || !sessionFeeRules.isNullOrEmpty() || perMinute != null || afterMin != null
+}
 
 @Serializable
 data class SessionFeeRule(
@@ -61,7 +65,7 @@ private data class FeatureCollection(val features: List<Feature>) {
         val currency: String,
         val distanceKm: Double,
         val powerKw: Double? = null,
-        val evFees: EvFees? = null,
+        val evFees: JsonElement? = null,
         val priceEur: Double? = null,
     )
 }
@@ -99,7 +103,15 @@ object StationsApi {
                 id = p.id, externalId = p.externalId, country = p.country, name = p.name,
                 brand = p.brand, city = p.city, latitude = coords[1], longitude = coords[0],
                 price = p.price, currency = p.currency, distanceKm = p.distanceKm, powerKw = p.powerKw,
-                evFees = p.evFees, priceEur = p.priceEur,
+                // An invalid optional fee schedule should not discard the other stations.
+                evFees = p.evFees?.let {
+                    try {
+                        json.decodeFromJsonElement(EvFees.serializer(), it)
+                    } catch (_: IllegalArgumentException) {
+                        null
+                    }
+                },
+                priceEur = p.priceEur,
             )
         }
 

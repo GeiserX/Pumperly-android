@@ -80,6 +80,9 @@ class StringsParityTest {
         for ((dir, charger) in listOf(english to "chargers", spanish to "puntos de carga")) {
             val widget = strings(File(dir, "strings_widget.xml"))
             val settings = strings(File(dir, "strings_settings.xml"))
+            val shortcuts = strings(File(dir, "strings.xml"))
+            assertEquals(widget.getValue("widget_title"), shortcuts.getValue("shortcut_cheapest_short"))
+            assertEquals(widget.getValue("widget_title"), shortcuts.getValue("shortcut_cheapest_long"))
             assertTrue(widget.getValue("widget_description").contains(charger))
             assertTrue(settings.getValue("settings_fuel_footer").contains(charger))
             assertTrue(settings.getValue("settings_fuel_footer").contains("kWh"))

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_title">Nearby stations</string>
+    <string name="ev_fees">+ fees</string>
     <string name="widget_description">Find the cheapest fuel nearby or the nearest EV chargers.</string>
     <string name="widget_needs_location">Open Pumperly and allow location to see stations near you.</string>
     <string name="widget_empty">No matching stations within 10 km.</string>
