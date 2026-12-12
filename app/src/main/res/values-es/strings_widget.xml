@@ -5,7 +5,7 @@
     <string name="widget_description">Las gasolineras más baratas cerca de ti para tu combustible.</string>
     <string name="widget_needs_location">Abre Pumperly y permite la ubicación para ver las gasolineras cercanas.</string>
     <string name="widget_empty">No hay gasolineras con este combustible a menos de 10 km.</string>
-    <string name="widget_unavailable">Los precios no están disponibles ahora. Se volverá a intentar en breve.</string>
+    <string name="widget_unavailable">Ahora no se pueden consultar las estaciones cercanas.</string>
     <string name="widget_loading">Actualizando…</string>
     <!-- Filas de la copia sin conexión, con la hora en que se obtuvieron. -->
     <string name="widget_as_of">Último dato: %1$s</string>
