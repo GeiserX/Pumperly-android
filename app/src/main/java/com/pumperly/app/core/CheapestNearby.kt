@@ -16,7 +16,7 @@ data class StationRow(
     val id: String,
     val name: String,
     val distanceText: String,
-    /** Price for priced fuels, charger power for EV, null when the API gave neither. */
+    /** Price for fuel or power and per-kWh price for EV, when known. */
     val valueText: String?,
     val url: String,
 )
@@ -64,7 +64,7 @@ object TimelineMapping {
 
     /**
      * Priced fuels: cheapest first, ties broken by distance, stations without a price dropped.
-     * EV: nearest first, since the API returns no charging price.
+     * EV: nearest first, including chargers without a published rate.
      */
     fun rows(
         stations: List<Station>,
@@ -80,7 +80,10 @@ object TimelineMapping {
         valueText = if (fuel.hasPrice) {
             station.price?.let { formatPrice(it, station.currency, locale) }
         } else {
-            station.powerKw?.let { formatPower(it, locale) }
+            listOfNotNull(
+                station.powerKw?.let { formatPower(it, locale) },
+                station.price?.let { formatPrice(it, station.currency, locale) + "/kWh" },
+            ).takeIf { it.isNotEmpty() }?.joinToString(" · ")
         },
         url = StationsApi.pageUrl(station, fuel),
     )
