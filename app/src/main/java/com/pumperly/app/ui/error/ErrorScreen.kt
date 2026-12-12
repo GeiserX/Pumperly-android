@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.pumperly.app.R
+import com.pumperly.app.core.FuelType
 import com.pumperly.app.core.Station
 import com.pumperly.app.core.StationCache
 import com.pumperly.app.core.TimelineMapping
@@ -176,12 +177,16 @@ fun CachedStationsList(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    row.valueText ?: "—",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (index == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                )
+                val valueModifier = if (snapshot.fuel == FuelType.EV) Modifier.weight(1f) else Modifier
+                Column(valueModifier, horizontalAlignment = Alignment.End) {
+                    Text(
+                        row.valueText ?: "—",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (index == 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (row.hasFees) Text(stringResource(R.string.ev_fees), style = MaterialTheme.typography.bodySmall)
+                }
                 Spacer(Modifier.width(8.dp))
                 val description = stringResource(R.string.offline_open_map_description, row.name)
                 OutlinedButton(
