@@ -577,7 +577,7 @@ internal object MapFuel {
     private val lock = Mutex()
 
     // CookieManager throws while the WebView package is missing or updating. The widget must still work.
-    fun write(fuel: FuelType) {
+    private fun write(fuel: FuelType) {
         runCatching {
             CookieManager.getInstance().setCookie(
                 AppConfig.BASE_URL,
@@ -593,6 +593,12 @@ internal object MapFuel {
 
     suspend fun seed(settings: SharedSettings) = lock.withLock {
         write(settings.fuel())
+    }
+
+    // A session sync must finish committing the cookie it read before a newer pick can land.
+    suspend fun pick(settings: SharedSettings, fuel: FuelType) = lock.withLock {
+        write(fuel)
+        settings.setFuel(fuel)
     }
 
     fun saveAfterSession(app: Application, settings: SharedSettings) = persistScope.launch {

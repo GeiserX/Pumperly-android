@@ -2,6 +2,8 @@ package com.pumperly.app
 
 import android.app.Application
 import android.webkit.CookieManager
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
@@ -13,11 +15,16 @@ import com.pumperly.app.core.SharedSettings
 import com.pumperly.app.widget.WidgetRefreshWorker
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,7 +39,8 @@ class MapFuelTest {
     private val cookies = CookieManager.getInstance()
     private val directory = Files.createTempDirectory("map-fuel").toFile()
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val settings = SharedSettings(SharedSettings.store(scope) { File(directory, "settings.preferences_pb") })
+    private val store = SharedSettings.store(scope) { File(directory, "settings.preferences_pb") }
+    private val settings = SharedSettings(store)
 
     @Before
     fun setUp() {
@@ -68,6 +76,36 @@ class MapFuelTest {
 
         MapFuel.saveAfterSession(app, settings).join()
         assertEquals(refresh, refreshes().single().id)
+    }
+
+    @Test
+    fun aPickDuringTheMapCommitWinsInBothStores() = runBlocking {
+        settings.setFuel(FuelType.B7)
+        cookies.setCookie(AppConfig.BASE_URL, "pumperly-fuel=E5; path=/; secure")
+        val committing = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        // Pause only the map writer after it reads E5, before DataStore serializes the edit.
+        val mapSettings = SharedSettings(object : DataStore<Preferences> by store {
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                committing.complete(Unit)
+                resume.await()
+                return store.updateData(transform)
+            }
+        })
+
+        val sync = MapFuel.saveAfterSession(app, mapSettings)
+        val pick: Job
+        try {
+            withTimeout(5_000) { committing.await() }
+            pick = launch(start = CoroutineStart.UNDISPATCHED) { MapFuel.pick(settings, FuelType.E10) }
+            assertEquals("pumperly-fuel=E5", cookies.getCookie(AppConfig.BASE_URL))
+        } finally {
+            resume.complete(Unit)
+            sync.join()
+        }
+        pick.join()
+        assertEquals(FuelType.E10, settings.fuel())
+        assertEquals("pumperly-fuel=E10", cookies.getCookie(AppConfig.BASE_URL))
     }
 
     @Test

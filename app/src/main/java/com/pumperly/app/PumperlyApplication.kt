@@ -11,8 +11,6 @@ import com.pumperly.app.widget.WidgetRefreshWorker
  */
 class PumperlyApplication : Application(), WidgetFuelListener {
     override fun onWidgetFuelChanged(fuel: FuelType) {
-        // The picker can run in its own task while the map is paused.
-        MapFuel.write(fuel)
         WidgetRefreshWorker.refreshNow(this)
     }
 }
