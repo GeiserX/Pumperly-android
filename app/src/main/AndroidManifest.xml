@@ -65,6 +65,7 @@
         <activity
             android:name=".ui.settings.SettingsActivity"
             android:exported="false"
+            android:taskAffinity=""
             android:label="@string/settings_title"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Pumperly" />
