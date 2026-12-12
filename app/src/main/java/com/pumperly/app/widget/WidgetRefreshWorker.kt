@@ -68,33 +68,49 @@ class WidgetRefreshWorker internal constructor(
     }
 
     override suspend fun doWork(): Result {
-        val allowed = deps.isLocationAllowed()
-        if (!allowed) deps.settings.clearLocationAndCache(deps.cache)
+        // The shared store survives removal of the last widget. Clear it even with none installed.
+        val denied = if (!deps.isLocationAllowed()) {
+            deps.store.updateData { clearLocationState() }
+        } else null
         if (!deps.hasWidgets()) {
             // The app calls refreshNow on every open; with no widget there is nothing to keep
             // fresh. This run is about to end anyway, so cancelling its own name is harmless.
             cancelAll(applicationContext)
             return Result.success()
         }
-        val now = deps.now()
-        val fuel = deps.settings.fuel()
-        // Without permission no position is used or sent, even one saved earlier.
-        val position = if (allowed) deps.settings.lastLocation(now) else null
-        var snapshot: StationCache.Snapshot? = null
-        val state = WidgetState.refresh(now, fuel, position, deps.api, deps.cache) { snapshot = it }
-        // Periodic and retry work can finish after a fuel change. Serialize both writes
-        // with the new worker and leave its retry schedule alone if this answer lost.
-        var accepted = false
-        deps.store.updateData { current ->
-            if (deps.settings.fuel() != fuel) return@updateData current
-            snapshot?.let { runCatching { deps.cache.save(it) } }
-            accepted = true
-            state
-        }
-        if (!accepted) return Result.success()
+        val state = denied ?: refreshIfCurrent() ?: return Result.success()
         deps.redraw()
         scheduleAfter(applicationContext, state, fromRetry = RETRY in tags)
         return Result.success()
+    }
+
+    /** Called inside the widget store update so an older refresh cannot restore the cache. */
+    private suspend fun clearLocationState(): WidgetState {
+        deps.settings.clearLocationAndCache(deps.cache)
+        return WidgetState(deps.now().toEpochMilli(), deps.settings.fuel().code, WidgetState.Kind.NEEDS_LOCATION)
+    }
+
+    private suspend fun refreshIfCurrent(): WidgetState? {
+        val now = deps.now()
+        val fuel = deps.settings.fuel()
+        val position = deps.settings.lastLocation(now)?.takeIf { deps.isLocationAllowed() }
+        var snapshot: StationCache.Snapshot? = null
+        val state = WidgetState.refresh(now, fuel, position, deps.api, deps.cache) { snapshot = it }
+        // A foreground refresh can win while periodic or retry work is fetching. Keep its
+        // widget state, station cache and retry schedule together.
+        var accepted: WidgetState? = null
+        deps.store.updateData { current ->
+            accepted = when {
+                !deps.isLocationAllowed() -> clearLocationState()
+                deps.settings.fuel() != fuel || deps.settings.lastLocation(deps.now()) != position -> null
+                else -> {
+                    snapshot?.let { runCatching { deps.cache.save(it) } }
+                    state
+                }
+            }
+            accepted ?: current
+        }
+        return accepted
     }
 
     companion object {

@@ -54,7 +54,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
 class MainActivity : ComponentActivity() {
@@ -533,16 +532,15 @@ class MainActivity : ComponentActivity() {
                     runCatching { settings.saveLocation(outcome.latitude, outcome.longitude) }
                     prefetcher.positionDelivered(outcome.latitude, outcome.longitude)
                 }
-                Locator.Outcome.Denied -> withContext(Dispatchers.IO) {
-                    runCatching { settings.clearLocation() }
-                    stationCache.clear()
+                Locator.Outcome.Denied -> {
+                    settings.clearLocationAndCache(stationCache)
                     null
                 }
                 Locator.Outcome.Unavailable -> null
             }
             // The widget redraws from what was just saved. It waits for a prefetch to land so it
             // reuses those stations instead of asking for them again; leaving the app while that
-            // fetch runs does not cancel the redraw. Without a widget the worker does nothing.
+            // fetch runs does not cancel the redraw. Without a widget the worker only handles cleanup.
             backgroundScope.launch {
                 prefetch?.join()
                 WidgetRefreshWorker.refreshNow(this@MainActivity)
