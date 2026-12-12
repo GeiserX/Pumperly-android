@@ -1,0 +1,7 @@
+- Chargers show their price per kWh and flag extra fees
+- Nearby stations are no longer ranked by comparing prices in different currencies
+- The map and the widget use the same fuel
+- Back keeps working after you return to the app
+- The widget shows how old its prices are, fits its rows, and clears your location when access is removed
+- Offline stations match your current fuel and place
+- Clearer text for chargers and better contrast in the light theme
