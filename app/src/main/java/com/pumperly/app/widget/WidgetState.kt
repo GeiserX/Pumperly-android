@@ -85,6 +85,7 @@ data class WidgetState(
             position: Coordinate?,
             api: NearestApi,
             cache: StationCache,
+            saveSnapshot: (StationCache.Snapshot) -> Unit = cache::save,
         ): WidgetState {
             if (position == null) return WidgetState(now.toEpochMilli(), fuel.code, Kind.NEEDS_LOCATION)
             val prefetched = cache.load(fuel, NearbyPrefetcher.MINIMUM_INTERVAL, now)
@@ -102,7 +103,7 @@ data class WidgetState(
             }
             if (prefetched == null) result.onSuccess { stations ->
                 // Losing the offline copy is not worth failing the refresh for.
-                runCatching { cache.save(StationCache.Snapshot(now, fuel, position.latitude, position.longitude, stations)) }
+                runCatching { saveSnapshot(StationCache.Snapshot(now, fuel, position.latitude, position.longitude, stations)) }
             }
             val cached = if (result.isFailure) cache.load(fuel, now = now) else null
             val entry = TimelineMapping.entry(now, fuel, result, cached, position)
