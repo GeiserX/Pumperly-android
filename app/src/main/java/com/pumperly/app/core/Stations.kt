@@ -20,6 +20,7 @@ data class Station(
     val distanceKm: Double,
     val powerKw: Double? = null,
     val evFees: EvFees? = null,
+    val priceEur: Double? = null,
 )
 
 /** Charges in the station currency in addition to the per-kWh rate. */
@@ -61,16 +62,14 @@ private data class FeatureCollection(val features: List<Feature>) {
         val distanceKm: Double,
         val powerKw: Double? = null,
         val evFees: EvFees? = null,
+        val priceEur: Double? = null,
     )
 }
 
 object StationsApi {
     const val RADIUS_KM = 10.0
 
-    /**
-     * The API's maximum. It returns stations nearest first, so "cheapest nearby" means the
-     * cheapest of the 50 nearest stations within the radius.
-     */
+    /** Older servers ignore sort and return at most this many nearest stations. */
     const val LIMIT = 50
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -85,7 +84,7 @@ object StationsApi {
             "radius_km" to RADIUS_KM.toInt().toString(),
             "fuel" to fuel.code,
             "limit" to LIMIT.toString(),
-        )
+        ) + if (fuel.hasPrice) "&sort=price" else ""
 
     /**
      * Stations in the API's order. Features without both coordinates are skipped; a body that
@@ -99,7 +98,8 @@ object StationsApi {
             Station(
                 id = p.id, externalId = p.externalId, country = p.country, name = p.name,
                 brand = p.brand, city = p.city, latitude = coords[1], longitude = coords[0],
-                price = p.price, currency = p.currency, distanceKm = p.distanceKm, powerKw = p.powerKw, evFees = p.evFees,
+                price = p.price, currency = p.currency, distanceKm = p.distanceKm, powerKw = p.powerKw,
+                evFees = p.evFees, priceEur = p.priceEur,
             )
         }
 

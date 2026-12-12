@@ -24,6 +24,35 @@ class TimelineMappingTest {
     }
 
     @Test
+    fun comparesConvertedPricesButDisplaysNativePrices() {
+        val stations = StationsApi.decode(
+            """{"features":[
+                {"geometry":{"coordinates":[0,0]},"properties":{
+                    "id":"A","externalId":"A","country":"CH","city":"","name":"Station A",
+                    "distanceKm":0.5,"price":1.5,"currency":"CHF","priceEur":1.65}},
+                {"geometry":{"coordinates":[0,0]},"properties":{
+                    "id":"B","externalId":"B","country":"FR","city":"","name":"Station B",
+                    "distanceKm":1,"price":1.6,"currency":"EUR","priceEur":1.6}}
+            ]}""",
+        )
+        val rows = TimelineMapping.rows(stations, FuelType.B7, english)
+        assertEquals(listOf("B", "A"), rows.map { it.id })
+        assertEquals("€1.600", rows.first().valueText)
+        assertEquals(TimelineMapping.formatPrice(1.5, "CHF", english), rows.last().valueText)
+    }
+
+    @Test
+    fun missingConversionsRestrictRankingToNearestPricedCurrency() {
+        val near = station("A", 1.5, 0.5, "Station A").copy(currency = "CHF")
+        val far = station("B", 1.4, 1.0, "Station B")
+        val cheaper = station("C", 1.45, 2.0, "Station C").copy(currency = "CHF")
+        for (eur in listOf(far, far.copy(priceEur = far.price))) {
+            val rows = TimelineMapping.rows(listOf(eur, near, cheaper), FuelType.B7, english)
+            assertEquals(listOf("C", "A"), rows.map { it.id })
+        }
+    }
+
+    @Test
     fun equalPricesFallBackToDistance() {
         val near = station("near", price = 1.5, distance = 0.5)
         val far = station("far", price = 1.5, distance = 3.0)
