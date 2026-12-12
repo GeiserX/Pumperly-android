@@ -91,7 +91,11 @@ fun ErrorContent(
     val context = LocalContext.current
     val green = colorResource(R.color.pumperly_green)
     val dark = isSystemInDarkTheme()
-    val colors = if (dark) darkColorScheme(primary = green) else lightColorScheme(primary = green)
+    val colors = if (dark) {
+        darkColorScheme(primary = green)
+    } else {
+        lightColorScheme(primary = colorResource(R.color.pumperly_green_dark))
+    }
     MaterialTheme(colorScheme = colors) {
         Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // Centred, and scrolls only when the cached rows do not fit (large text, small screens).
