@@ -47,7 +47,7 @@ class NearestApiTest {
         assertEquals(5, stations.size)
         assertEquals("4508", stations.first().externalId)
         val (uri, headers) = requests.single()
-        assertEquals("/api/stations/nearest?lat=40.417&lon=-3.704&radius_km=10&fuel=B7&limit=50", uri)
+        assertEquals("/api/stations/nearest?lat=40.417&lon=-3.704&radius_km=10&fuel=B7&limit=50&sort=price", uri)
         assertEquals("PumperlyAndroid/9.9.9 (Widget)", headers["User-Agent"])
         assertEquals("application/json", headers["Accept"])
     }
