@@ -6,7 +6,7 @@ Official Android app for Pumperly, the open-source fuel and EV route planner. A 
 ## Tech Stack
 - Kotlin 2.4.0, compiled by AGP 9's built-in Kotlin. The `kotlin-android` plugin is declared at the root with `apply false` only to pin the compiler version; `:app` applies the Compose and serialization compiler plugins, which must match it.
 - The WebView shell is Android Views with a programmatic layout; new native screens use Jetpack Compose (Material 3), the widget uses Glance, background refresh uses WorkManager, settings use DataStore Preferences, JSON uses kotlinx.serialization
-- AndroidX WebKit, SwipeRefreshLayout, SplashScreen
+- AndroidX WebKit, SplashScreen
 - Android SDK 26+ (minSdk), compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`; Compose 1.13 needs it), targetSdk 36
 - JDK 17 (CI and the Docker build agree)
 - Gradle with version catalogs (`gradle/libs.versions.toml`)
@@ -52,6 +52,7 @@ Read test counts from `app/build/test-results/testDebugUnitTest/*.xml` (the scri
 com.pumperly.app/
   MainActivity.kt          # Web shell: WebView setup, permissions, error handling, state restore
   PumperlyWebView.kt       # WebViewClient + WebChromeClient (navigation, errors, geolocation, file upload)
+  PageLoadBar.kt           # When the loading bar over the page shows and hides
   PumperlyApplication.kt   # Redraws the widget when the fuel changes
   core/                    # Settings, fuel types, location, nearest-stations API, station cache, prefetcher
   shell/                   # Navigation policy and ShellError
@@ -63,10 +64,11 @@ com.pumperly.app/
 
 ### Key Components
 
-- **MainActivity**: Builds the shell programmatically (LinearLayout root -> ProgressBar + SwipeRefreshLayout[FrameLayout[WebView]] + a ComposeView hosting `ui.error.ErrorScreen`). Handles geolocation permission requests, file chooser, back navigation, dark mode, edge-to-edge and the splash screen; opens `SettingsActivity` on first launch and calls `WidgetRefreshWorker.refreshNow` after each foreground fix.
+- **MainActivity**: Builds the shell programmatically (FrameLayout root -> FrameLayout[WebView] + a ComposeView hosting `ui.error.ErrorScreen` + a 3dp ProgressBar on top). The bar is an overlay, so showing it never resizes the WebView. There is no pull to refresh: it fired while panning the map. Handles geolocation permission requests, file chooser, back navigation, dark mode, edge-to-edge and the splash screen; opens `SettingsActivity` on first launch and calls `WidgetRefreshWorker.refreshNow` after each foreground fix.
 - **PumperlyApplication**: implements `WidgetFuelListener`, so a fuel change in the picker redraws the widget.
 - **Manifest**: declares `SettingsActivity` (not exported, singleTop), `CheapestNearbyActivity` (exported for the OPEN_APP_FEATURE capability), the `CheapestNearbyReceiver` widget provider, the `res/xml/shortcuts.xml` launcher shortcuts and `localeConfig`.
 - **PumperlyWebViewClient**: Keeps pumperly.com navigation in-app, opens external URLs in system browser. Reports errors (OFFLINE, SSL, PAGE) to MainActivity for error page display.
+- **PageLoadBar**: Shows the loading bar only for page loads that take longer than 300 ms. `start()` begins a load; progress reports outside a load are ignored.
 - **PumperlyWebChromeClient**: Progress bar updates, geolocation permission prompts, file input chooser.
 - **ShellError enum**: Three error types with distinct UI (OFFLINE=retry with the cached stations, SSL=go back, PAGE=retry).
 

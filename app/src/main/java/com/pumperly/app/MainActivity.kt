@@ -5,10 +5,13 @@ import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.ColorDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -17,7 +20,6 @@ import android.webkit.ValueCallback
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import android.widget.ProgressBar
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -54,7 +56,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
 
@@ -69,10 +71,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private lateinit var webView: WebView
-    private lateinit var progressBar: ProgressBar
-    private lateinit var swipeRefresh: SwipeRefreshLayout
-    // SwipeRefreshLayout remembers its first child for good, so the WebView sits in this frame
-    // and can be swapped after a renderer crash without leaving the refresh layout on a dead view.
+    private lateinit var pageLoadBar: PageLoadBar
+    // Holds only the WebView, so a dead one can be swapped after a renderer crash without
+    // changing the order of the views around it.
     private lateinit var webViewFrame: FrameLayout
     private lateinit var errorView: ComposeView
     // What the Compose error screen shows; null while the page is on screen.
@@ -151,7 +152,6 @@ class MainActivity : ComponentActivity() {
 
         nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         setupWebView()
-        setupSwipeRefresh()
         setupBackNavigation()
 
         // Restore state after process death
@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
             when {
                 error != null -> showErrorPage(error)
                 isNetworkAvailable() -> {
+                    pageLoadBar.start()
                     webView.loadUrl(pendingUrl ?: BASE_URL)
                     pendingUrl = null
                 }
@@ -191,56 +192,51 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * The page and the error screen fill the root. The loading bar is drawn over them, so showing
+     * or hiding it never resizes the WebView, which would make the map redraw at a new size.
+     */
     private fun buildLayout(): ViewGroup {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val root = FrameLayout(this).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
 
-        // Progress bar
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                6
-            )
-            max = 100
-            visibility = View.GONE
-            progressDrawable.setColorFilter(
-                ContextCompat.getColor(this@MainActivity, R.color.pumperly_green),
-                android.graphics.PorterDuff.Mode.SRC_IN
-            )
-        }
-        root.addView(progressBar)
-
-        // Swipe refresh wrapping the WebView
-        swipeRefresh = SwipeRefreshLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-            setColorSchemeResources(R.color.pumperly_green)
-        }
-
         webView = newWebView()
         webViewFrame = FrameLayout(this).apply {
-            layoutParams = ViewGroup.LayoutParams(
+            layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             addView(webView)
         }
-        swipeRefresh.addView(webViewFrame)
-        // Pull to refresh only when the page itself is scrolled to the top.
-        swipeRefresh.setOnChildScrollUpCallback { _, _ -> webView.canScrollVertically(-1) }
-        root.addView(swipeRefresh)
+        root.addView(webViewFrame)
 
         // Error view (hidden by default)
         errorView = buildErrorView()
         root.addView(errorView)
+
+        // Added last, so it is drawn on top. The plain drawable replaces the system one, whose
+        // track and insets some manufacturers change.
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                (3 * resources.displayMetrics.density).roundToInt(),
+                Gravity.TOP
+            )
+            isIndeterminate = false
+            max = 100
+            progressDrawable = ClipDrawable(
+                ColorDrawable(ContextCompat.getColor(this@MainActivity, R.color.pumperly_green)),
+                Gravity.START,
+                ClipDrawable.HORIZONTAL
+            )
+            visibility = View.GONE
+        }
+        root.addView(progressBar)
+        pageLoadBar = PageLoadBar(progressBar)
 
         return root
     }
@@ -258,22 +254,27 @@ class MainActivity : ComponentActivity() {
      */
     private fun replaceDeadWebView(gone: WebView) {
         if (gone !== webView) return
+        pageLoadBar.stop()
         val url = gone.url?.takeIf { isAllowedUrl(it) } ?: pendingUrl ?: BASE_URL
         webViewFrame.removeView(gone)
         gone.destroy()
         webView = newWebView()
         webViewFrame.addView(webView)
         setupWebView()
-        if (currentError == null) webView.loadUrl(url) else pendingUrl = url
+        if (currentError == null) {
+            pageLoadBar.start()
+            webView.loadUrl(url)
+        } else {
+            pendingUrl = url
+        }
     }
 
     /** The native error screen (offline with the cached stations, certificate, page), hidden by default. */
     private fun buildErrorView(): ComposeView = ComposeView(this).apply {
         visibility = View.GONE
-        layoutParams = LinearLayout.LayoutParams(
+        layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            0,
-            1f
+            ViewGroup.LayoutParams.MATCH_PARENT
         )
         setContent {
             shownError?.let { error ->
@@ -315,7 +316,7 @@ class MainActivity : ComponentActivity() {
         // Android 15 emulator, see the shell-policy PR).
 
         webView.webViewClient = PumperlyWebViewClient(
-            progressBar = progressBar,
+            pageLoadBar = pageLoadBar,
             onError = { type, failingUrl ->
                 pendingUrl = failingUrl ?: pendingUrl
                 showErrorPage(type)
@@ -330,7 +331,7 @@ class MainActivity : ComponentActivity() {
         )
 
         webView.webChromeClient = PumperlyWebChromeClient(
-            progressBar = progressBar,
+            pageLoadBar = pageLoadBar,
             onGeolocationRequest = { origin, callback ->
                 handleGeolocationRequest(origin, callback)
             },
@@ -338,24 +339,6 @@ class MainActivity : ComponentActivity() {
                 handleFileChooser(filePathCallback, intent)
             }
         )
-    }
-
-    private fun setupSwipeRefresh() {
-        swipeRefresh.setOnRefreshListener {
-            if (isNetworkAvailable()) {
-                if (currentError != null) {
-                    hideErrorPage()
-                    val url = pendingUrl ?: webView.url ?: BASE_URL
-                    pendingUrl = null
-                    webView.loadUrl(url)
-                } else {
-                    webView.reload()
-                }
-            } else {
-                showErrorPage(ShellError.OFFLINE)
-            }
-            swipeRefresh.isRefreshing = false
-        }
     }
 
     private fun setupBackNavigation() {
@@ -423,9 +406,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showErrorPage(type: ShellError) {
+        pageLoadBar.stop()
         currentError = type
         shownError = type
-        swipeRefresh.visibility = View.GONE
+        webViewFrame.visibility = View.GONE
         errorView.visibility = View.VISIBLE
     }
 
@@ -433,7 +417,7 @@ class MainActivity : ComponentActivity() {
         currentError = null
         shownError = null
         errorView.visibility = View.GONE
-        swipeRefresh.visibility = View.VISIBLE
+        webViewFrame.visibility = View.VISIBLE
     }
 
     private fun handleErrorAction() {
@@ -444,6 +428,7 @@ class MainActivity : ComponentActivity() {
                 if (webView.canGoBack()) {
                     webView.goBack()
                 } else {
+                    pageLoadBar.start()
                     webView.loadUrl(BASE_URL)
                 }
             }
@@ -456,6 +441,7 @@ class MainActivity : ComponentActivity() {
             hideErrorPage()
             val url = pendingUrl ?: webView.url ?: BASE_URL
             pendingUrl = null
+            pageLoadBar.start()
             webView.loadUrl(url)
         }
     }
@@ -481,6 +467,7 @@ class MainActivity : ComponentActivity() {
                 if (isNetworkAvailable()) {
                     pendingUrl = null
                     hideErrorPage()
+                    pageLoadBar.start()
                     webView.loadUrl(url)
                 } else {
                     pendingUrl = url
@@ -499,7 +486,11 @@ class MainActivity : ComponentActivity() {
         val newNightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (newNightMode != nightMode) {
             nightMode = newNightMode
-            if (currentError == null) webView.reload()
+            // Before the first load there is no page to reload, and nothing would end the bar.
+            if (mapReady && currentError == null) {
+                pageLoadBar.start()
+                webView.reload()
+            }
         }
     }
 
@@ -564,6 +555,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        pageLoadBar.stop()
         webView.destroy()
         super.onDestroy()
     }
