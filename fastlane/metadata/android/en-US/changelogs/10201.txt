@@ -1,0 +1,3 @@
+- Stop accidental page reloads when panning the map downward
+- Draw the page loading bar over the map without shifting or resizing it
+- Only show the loading bar during real page loads after a short delay, avoiding flicker

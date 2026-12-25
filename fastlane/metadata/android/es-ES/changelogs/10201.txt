@@ -1,0 +1,3 @@
+- Evita recargas accidentales al desplazar el mapa hacia abajo
+- Muestra la barra de carga sobre el mapa sin moverlo ni cambiar su tamaño
+- Solo muestra la barra de carga en cargas reales tras una breve pausa, evitando parpadeos
