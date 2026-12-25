@@ -19,6 +19,16 @@ The Android app for [Pumperly](https://github.com/GeiserX/Pumperly), the open-so
   <img src="docs/images/screenshots/05-cheapest-nearby.jpg" alt="Cheapest nearby screen" width="160"/>
 </p>
 
+## Android testers wanted
+
+**We need your help.** If you find Pumperly useful, please join the Google Play test. Google only lets us publish the app after 12 people have been in the test for 14 days in a row.
+
+1. Join the [testers group](https://groups.google.com/g/geiserx-android-testers) with the Google account you use in the Play Store.
+2. Open the [test page](https://play.google.com/apps/testing/com.pumperly.app) with the same account and tap **Become a tester**.
+3. Tap **download it on Google Play**, install the app, and keep it installed until the test ends.
+
+More details and help: [issue #94](https://github.com/GeiserX/Pumperly-android/issues/94).
+
 ## Features
 
 - **Full Pumperly site**: route planning, real-time fuel prices, EV charging, stations along the route
