@@ -15,7 +15,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.ProgressBar
 import com.pumperly.app.shell.NavigationPolicy
 import com.pumperly.app.shell.ShellError
 
@@ -28,8 +27,8 @@ import com.pumperly.app.shell.ShellError
  * for a bare `WebViewClient()` and also fires on Kotlin's `: WebViewClient()` supertype call.
  * The class rule still checks that this class overrides [onRenderProcessGone].
  */
-class PumperlyWebViewClient @SuppressLint("MissingOnRenderProcessGone") constructor(
-    private val progressBar: ProgressBar,
+internal class PumperlyWebViewClient @SuppressLint("MissingOnRenderProcessGone") constructor(
+    private val pageLoadBar: PageLoadBar,
     private val onError: (type: ShellError, failingUrl: String?) -> Unit,
     private val onPageStarted: () -> Unit,
     private val onRendererGone: (view: WebView) -> Unit,
@@ -57,13 +56,13 @@ class PumperlyWebViewClient @SuppressLint("MissingOnRenderProcessGone") construc
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
-        progressBar.visibility = ProgressBar.VISIBLE
+        pageLoadBar.start()
         onPageStarted()
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
         super.onPageFinished(view, url)
-        progressBar.visibility = ProgressBar.GONE
+        pageLoadBar.stop()
     }
 
     override fun onReceivedError(
@@ -109,20 +108,15 @@ class PumperlyWebViewClient @SuppressLint("MissingOnRenderProcessGone") construc
  * Custom WebChromeClient that handles geolocation permission callbacks
  * and file chooser for input[type=file].
  */
-class PumperlyWebChromeClient(
-    private val progressBar: ProgressBar,
+internal class PumperlyWebChromeClient(
+    private val pageLoadBar: PageLoadBar,
     private val onGeolocationRequest: (origin: String, callback: GeolocationPermissions.Callback) -> Unit,
     private val onFileChooserRequest: (filePathCallback: ValueCallback<Array<Uri>>, intent: Intent) -> Unit
 ) : WebChromeClient() {
 
     override fun onProgressChanged(view: WebView, newProgress: Int) {
         super.onProgressChanged(view, newProgress)
-        progressBar.progress = newProgress
-        if (newProgress == 100) {
-            progressBar.visibility = ProgressBar.GONE
-        } else {
-            progressBar.visibility = ProgressBar.VISIBLE
-        }
+        pageLoadBar.progress(newProgress)
     }
 
     override fun onGeolocationPermissionsShowPrompt(

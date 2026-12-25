@@ -38,7 +38,7 @@ More details and help: [issue #94](https://github.com/GeiserX/Pumperly-android/i
 - **Widget fuel**: picked on first launch, changed from the widget header or the app icon shortcut
 - **Spanish and English**, following the system or the per-app language setting
 - **Deep links**: `pumperly.com` links open in the app
-- **Dark mode** and pull to refresh
+- **Dark mode**, following the system
 - **Small**: the release APK is about 2 MB, with no Google Play services and no tracking
 
 ## Quick start
