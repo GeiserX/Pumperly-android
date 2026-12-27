@@ -7,10 +7,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.core.view.ViewCompat
 import androidx.core.view.children
 import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -208,6 +210,31 @@ class TopEdgeSwipeRefreshLayoutTest {
         assertEquals(0, refreshes)
         assertTrue(MotionEvent.ACTION_CANCEL !in seenByPage)
         assertEquals(MotionEvent.ACTION_UP, seenByPage.last())
+    }
+
+    @Test
+    fun aPullThatTurnsSidewaysGivesItUp() {
+        send(MotionEvent.ACTION_DOWN, 40 to 20)
+        // First go straight down past touch slop so the layout owns the gesture.
+        for (i in 1..4) send(MotionEvent.ACTION_MOVE, 40 to 20 + i * 20)
+        assertEquals("the pull never began", View.VISIBLE, spinner.visibility)
+        // Then sweep predominantly sideways and release.
+        send(MotionEvent.ACTION_MOVE, 340 to 200)
+        send(MotionEvent.ACTION_UP, 340 to 200)
+        settle()
+
+        assertEquals(0, refreshes)
+        assertEquals(View.GONE, spinner.visibility)
+
+        drag(180 to 20, 180 to 320)
+        assertEquals("the next pull must work again", 1, refreshes)
+    }
+
+    @Test
+    fun nestedScrollingIsRejected() {
+        val page = layout.children.first { it !== spinner }
+        assertFalse(layout.onStartNestedScroll(page, page, ViewCompat.SCROLL_AXIS_VERTICAL))
+        assertFalse(layout.onStartNestedScroll(page, page, ViewCompat.SCROLL_AXIS_VERTICAL, ViewCompat.TYPE_TOUCH))
     }
 
     @Test

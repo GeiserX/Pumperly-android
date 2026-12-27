@@ -3,6 +3,7 @@ package com.pumperly.app
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import kotlin.math.abs
@@ -50,7 +51,7 @@ internal class TopEdgeSwipeRefreshLayout(
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         // Also reached when no child took the touch, and after a pull was given up.
         if (!pullAllowed) return false
-        if (ev.pointerCount > 1 || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+        if (ev.pointerCount > 1 || ev.actionMasked == MotionEvent.ACTION_CANCEL || isSidewaysSwipe(ev)) {
             pullAllowed = false
             withCancel(ev) { super.onTouchEvent(it) }
             // SwipeRefreshLayout leaves the half-pulled spinner on screen after a cancel. Disabling
@@ -59,11 +60,17 @@ internal class TopEdgeSwipeRefreshLayout(
             isEnabled = true
             return false
         }
+        if (ev.actionMasked == MotionEvent.ACTION_UP) {
+            pullAllowed = false
+        }
         return super.onTouchEvent(ev)
     }
 
+    // Nested scrolling bypasses onInterceptTouchEvent in SwipeRefreshLayout, so reject it.
+    override fun onStartNestedScroll(child: View, target: View, nestedScrollAxes: Int): Boolean = false
+
     private fun isSidewaysSwipe(ev: MotionEvent): Boolean {
-        if (ev.actionMasked != MotionEvent.ACTION_MOVE) return false
+        if (ev.actionMasked != MotionEvent.ACTION_MOVE && ev.actionMasked != MotionEvent.ACTION_UP) return false
         val dx = abs(ev.x - downX)
         return dx > touchSlop && dx > abs(ev.y - downY)
     }
