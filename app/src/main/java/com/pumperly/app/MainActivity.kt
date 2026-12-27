@@ -6,7 +6,6 @@ import android.app.Application
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.ClipDrawable
-import android.graphics.drawable.ColorDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -30,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -72,8 +72,9 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var webView: WebView
     private lateinit var pageLoadBar: PageLoadBar
-    // Holds only the WebView, so a dead one can be swapped after a renderer crash without
-    // changing the order of the views around it.
+    private lateinit var swipeRefresh: TopEdgeSwipeRefreshLayout
+    // SwipeRefreshLayout remembers its first child for good, so the WebView sits in this frame
+    // and can be swapped after a renderer crash without leaving the refresh layout on a dead view.
     private lateinit var webViewFrame: FrameLayout
     private lateinit var errorView: ComposeView
     // What the Compose error screen shows; null while the page is on screen.
@@ -152,6 +153,7 @@ class MainActivity : ComponentActivity() {
 
         nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         setupWebView()
+        setupSwipeRefresh()
         setupBackNavigation()
 
         // Restore state after process death
@@ -206,13 +208,23 @@ class MainActivity : ComponentActivity() {
 
         webView = newWebView()
         webViewFrame = FrameLayout(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
+            layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             addView(webView)
         }
-        root.addView(webViewFrame)
+        swipeRefresh = TopEdgeSwipeRefreshLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setColorSchemeResources(R.color.pumperly_green)
+            addView(webViewFrame)
+            // A scrolled page such as /privacy scrolls back up before a pull can refresh it.
+            setOnChildScrollUpCallback { _, _ -> webView.canScrollVertically(-1) }
+        }
+        root.addView(swipeRefresh)
 
         // Error view (hidden by default)
         errorView = buildErrorView()
@@ -229,7 +241,7 @@ class MainActivity : ComponentActivity() {
             isIndeterminate = false
             max = 100
             progressDrawable = ClipDrawable(
-                ColorDrawable(ContextCompat.getColor(this@MainActivity, R.color.pumperly_green)),
+                ContextCompat.getColor(this@MainActivity, R.color.pumperly_green).toDrawable(),
                 Gravity.START,
                 ClipDrawable.HORIZONTAL
             )
@@ -341,6 +353,23 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun setupSwipeRefresh() {
+        swipeRefresh.setOnRefreshListener {
+            when {
+                // Before the first load there is no page to reload, and nothing would end the bar.
+                !mapReady -> Unit
+                !isNetworkAvailable() -> showErrorPage(ShellError.OFFLINE)
+                currentError != null -> retryLoading()
+                else -> {
+                    pageLoadBar.start()
+                    webView.reload()
+                }
+            }
+            // The loading bar takes over from here.
+            swipeRefresh.isRefreshing = false
+        }
+    }
+
     private fun setupBackNavigation() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -409,7 +438,7 @@ class MainActivity : ComponentActivity() {
         pageLoadBar.stop()
         currentError = type
         shownError = type
-        webViewFrame.visibility = View.GONE
+        swipeRefresh.visibility = View.GONE
         errorView.visibility = View.VISIBLE
     }
 
@@ -417,7 +446,7 @@ class MainActivity : ComponentActivity() {
         currentError = null
         shownError = null
         errorView.visibility = View.GONE
-        webViewFrame.visibility = View.VISIBLE
+        swipeRefresh.visibility = View.VISIBLE
     }
 
     private fun handleErrorAction() {
