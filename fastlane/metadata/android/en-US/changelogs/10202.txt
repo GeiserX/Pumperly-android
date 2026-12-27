@@ -1,0 +1,3 @@
+- Pull down from the top bar to reload the page
+- Panning or pinching the map never triggers a page reload
+- Keep the overlay page loading bar without shifting the map

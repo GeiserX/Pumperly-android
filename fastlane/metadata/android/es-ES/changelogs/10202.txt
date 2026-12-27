@@ -1,0 +1,3 @@
+- Desliza hacia abajo desde la barra superior para recargar la página
+- Mover o hacer zoom en el mapa nunca recarga la página
+- Mantiene la barra de carga superpuesta sin mover el mapa
