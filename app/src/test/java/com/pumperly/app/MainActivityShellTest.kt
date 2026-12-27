@@ -13,8 +13,10 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.widget.ImageView
 import android.widget.ProgressBar
 import androidx.core.view.allViews
+import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
@@ -23,6 +25,7 @@ import com.pumperly.app.core.AppConfig
 import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -40,6 +43,7 @@ class MainActivityShellTest {
     private lateinit var controller: ActivityController<MainActivity>
     private val content: ViewGroup get() = controller.get().findViewById(android.R.id.content)
     private val webView: WebView get() = content.allViews.filterIsInstance<WebView>().single()
+    private val swipeRefresh get() = content.allViews.filterIsInstance<TopEdgeSwipeRefreshLayout>().single()
     private val bar: ProgressBar get() = content.allViews.filterIsInstance<ProgressBar>().single()
 
     @Before
@@ -85,36 +89,82 @@ class MainActivityShellTest {
         WebResourceResponse("text/html", "utf-8", 503, "Unavailable", emptyMap(), null),
     )
 
-    @Test
-    fun thereIsNoPullToRefresh() {
-        assertTrue(content.allViews.none { it.javaClass.name.contains("SwipeRefreshLayout") })
-    }
-
-    @Test
-    fun aDownwardDragOverTheMapStaysWithTheWebView() {
+    /** Drags one finger down over the page and returns the actions the WebView saw. */
+    private fun dragDown(fromDp: Int, toDp: Int): List<Int> {
         // Robolectric's WebView never stores its own frame, so give it the one its parent has.
         val frame = webView.parent as View
         webView.right = frame.width
         webView.bottom = frame.height
+        assertTrue("the content was not laid out", frame.height > 0)
 
         val seen = mutableListOf<Int>()
         webView.setOnTouchListener { _, event -> seen.add(event.actionMasked); true }
-        val x = content.width / 2f
-        val top = content.height / 4f
-        val step = content.height / 20f
-        assertTrue("the content was not laid out", step > 0)
+        val density = content.resources.displayMetrics.density
         val downAt = SystemClock.uptimeMillis()
-        fun send(action: Int, y: Float, atMs: Long) {
-            val event = MotionEvent.obtain(downAt, downAt + atMs, action, x, y, 0)
-            content.dispatchTouchEvent(event)
+        fun send(action: Int, yDp: Float, atMs: Long) {
+            val event = MotionEvent.obtain(downAt, downAt + atMs, action, frame.width / 2f, yDp * density, 0)
+            swipeRefresh.dispatchTouchEvent(event)
             event.recycle()
         }
-        send(MotionEvent.ACTION_DOWN, top, 0)
-        for (i in 1..10) send(MotionEvent.ACTION_MOVE, top + i * step, i * 16L)
-        send(MotionEvent.ACTION_UP, top + 10 * step, 176)
+        send(MotionEvent.ACTION_DOWN, fromDp.toFloat(), 0)
+        for (i in 1..10) send(MotionEvent.ACTION_MOVE, fromDp + i * (toDp - fromDp) / 10f, i * 16L)
+        send(MotionEvent.ACTION_UP, toDp.toFloat(), 176)
+        swipeRefresh.finishSpinnerAnimations(::waitMs)
+        return seen
+    }
+
+    private fun setOffline() {
+        val connectivity = controller.get().getSystemService(ConnectivityManager::class.java)
+        shadowOf(connectivity).setNetworkCapabilities(
+            connectivity.activeNetwork, ShadowNetworkCapabilities.newInstance(),
+        )
+    }
+
+    @Test
+    fun aDownwardDragOverTheMapStaysWithTheWebView() {
+        finishPage()
+        val seen = dragDown(fromDp = 120, toDp = 420)
 
         val expected = listOf(MotionEvent.ACTION_DOWN) + List(10) { MotionEvent.ACTION_MOVE } + MotionEvent.ACTION_UP
         assertEquals(expected, seen)
+        assertEquals(0, shadowOf(webView).reloadInvocations)
+        assertEquals(View.GONE, bar.visibility)
+    }
+
+    @Test
+    fun aPullFromTheTopBarReloadsThePageAndShowsTheLoadingBar() {
+        finishPage()
+        val seen = dragDown(fromDp = 20, toDp = 320)
+
+        assertEquals(MotionEvent.ACTION_CANCEL, seen.last())
+        assertEquals(1, shadowOf(webView).reloadInvocations)
+        assertEquals(View.VISIBLE, bar.visibility)
+        assertFalse("still refreshing", swipeRefresh.isRefreshing)
+        val spinner = swipeRefresh.children.filterIsInstance<ImageView>().single()
+        assertEquals("the spinner was left on screen", View.GONE, spinner.visibility)
+        finishPage()
+        assertEquals(View.GONE, bar.visibility)
+    }
+
+    @Test
+    fun aPullFromTheTopBarOfflineShowsTheErrorScreen() {
+        finishPage()
+        setOffline()
+        dragDown(fromDp = 20, toDp = 320)
+
+        assertEquals(0, shadowOf(webView).reloadInvocations)
+        assertEquals(View.GONE, swipeRefresh.visibility)
+        assertFalse(swipeRefresh.isRefreshing)
+        assertEquals(View.GONE, bar.visibility)
+    }
+
+    @Test
+    fun aPullStillWorksAfterTheRendererDied() {
+        finishPage()
+        killRenderer()
+        finishPage()
+        dragDown(fromDp = 20, toDp = 320)
+        assertEquals(1, shadowOf(webView).reloadInvocations)
     }
 
     @Test
@@ -168,15 +218,13 @@ class MainActivityShellTest {
         failPage()
         waitMs(1_000)
         assertEquals(View.GONE, bar.visibility)
-        assertEquals(View.GONE, (webView.parent as View).visibility)
+        assertEquals(View.GONE, swipeRefresh.visibility)
 
         webView.webViewClient.onPageStarted(webView, AppConfig.BASE_URL, null)
-        assertEquals(View.VISIBLE, (webView.parent as View).visibility)
+        assertEquals(View.VISIBLE, swipeRefresh.visibility)
     }
 
-    @Test
-    fun aDeadRendererGetsANewWebViewAndANewLoad() {
-        waitMs(300)
+    private fun killRenderer() {
         val dead = webView
         dead.webViewClient.onRenderProcessGone(
             dead,
@@ -187,6 +235,12 @@ class MainActivityShellTest {
             },
         )
         assertNotSame(dead, webView)
+    }
+
+    @Test
+    fun aDeadRendererGetsANewWebViewAndANewLoad() {
+        waitMs(300)
+        killRenderer()
         assertEquals(View.GONE, bar.visibility)
         assertEquals(AppConfig.BASE_URL, shadowOf(webView).lastLoadedUrl)
         waitMs(300)

@@ -39,6 +39,7 @@ More details and help: [issue #94](https://github.com/GeiserX/Pumperly-android/i
 - **Spanish and English**, following the system or the per-app language setting
 - **Deep links**: `pumperly.com` links open in the app
 - **Dark mode**, following the system
+- **Pull to refresh** from the top bar; moving or zooming the map never reloads the page
 - **Small**: the release APK is about 2 MB, with no Google Play services and no tracking
 
 ## Quick start
